@@ -125,10 +125,17 @@ def validate(obj: dict) -> dict:
         need.append("how often to check")
     if obj["needs_clarification"] is not None and not need:
         need.append(obj["needs_clarification"].strip() or "more detail")
+    hint = obj["time_hint"]
+    hint_q = (f"EON cannot check at a time of day ({HINT_TEXT[hint]}). Do you want it to check every {obj['schedule']} at whatever time "
+              f"it runs? If so, say it again without the time of day") if hint is not None and obj["schedule"] else None
     if need:
+        if hint is not None:
+            need.append(f"EON cannot check at a time of day ({HINT_TEXT[hint]}); leave it out")
         return _out(NEEDS_CLARIFICATION, ["required information is missing or the model asked for it"], "; ".join(need))
     if obj["schedule"] == "once":
         return _out(UNSUPPORTED, ["schedule 'once' is not supported for watch goals"])
+    if hint_q:
+        return _out(NEEDS_CLARIFICATION, ["time of day is not supported, so the instruction is not accepted as stated"], hint_q)
     if src == "url":
         if not re.match(r"^https?://[^\s]+$", url) or not re.search(r"(rss|atom|feed|\.xml)", url, re.I):
             return _out(UNSUPPORTED, ["source 'url' is only accepted as an explicit http(s) RSS/Atom feed address; watching an arbitrary web page is not implemented"])
@@ -147,15 +154,13 @@ def _out(status, reasons, clarification=None):
 
 
 # Fields the agent accepts as valid input and then does not act on. Every one must be reported, never dropped silently.
+# time_hint is NOT here: a time of day is part of the user's instruction, so it is never accepted-and-dropped (see design/TIME_HINT_DECISION.md).
 HINT_TEXT = {"morning": "in the morning", "noon": "around noon", "evening": "in the evening", "night": "at night"}
 
 
 def _discarded(obj, src):
     """Non-null model fields that are valid but not used to build the goal. Returns [{field, value, reason}]."""
     d = []
-    if obj["time_hint"] is not None:
-        d.append({"field": "time_hint", "value": obj["time_hint"],
-                  "reason": "time of day is not supported; EON checks at its interval, not at a set time of day"})
     if src in SOURCE_MAP and obj["url"] not in (None, ""):
         d.append({"field": "url", "value": obj["url"], "reason": f"a web address is not used for source '{src}'"})
     if src == "url" and obj["query"] not in (None, ""):
