@@ -1,0 +1,8 @@
+$ node check_folders.mjs      # the folder code under Pyodide 3.14.2, the runtime the browser demo uses
+tick report: Checked hn 'ai': read 2 items.
+folder exists: True
+files: ['GOAL.md', 'LOG.md', 'STATE.json', 'artifacts', 'quarantine', 'ticks']
+state: 1
+resume ok: True
+recover ok: True
+python 3.14.2
