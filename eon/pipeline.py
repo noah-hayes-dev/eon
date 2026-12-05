@@ -3,7 +3,7 @@
 Only the 'watch' tool exists. REASON is not implemented (one fixed step per goal)."""
 import json
 
-from . import core, goals, watch
+from . import core, evidence, goals, watch
 
 
 def recover_interrupted(store):
@@ -43,12 +43,18 @@ def tick_goal(store, goal, fetcher):
         store.db.execute("INSERT INTO actions(id,step_id,prediction_id,requested_ts) VALUES(?,?,?,?)", (aid, step["id"], pid, core.now()))
     store.audit("eon", "action.request", {"action": aid, "tool": "watch", "source": goal["source_type"]})
     items, error = None, None
+    url, raw, kept = None, None, None
     try:
-        items = watch.run(goal["source_type"], goal["source_arg"], fetcher)
+        url, raw = watch.fetch(goal["source_type"], goal["source_arg"], fetcher)
+        items = watch.parse(goal["source_type"], raw)
     except core.EonError as e:
         error = str(e)
     # record the outcome, and new items, in one transaction
     new = []
+    if raw is not None:  # the bytes arrived: keep them even when they could not be read
+        kept = evidence.store_raw(store, goal_id=gid, action_id=aid, source_type=goal["source_type"],
+                                  source_arg=goal["source_arg"], url=url, raw=raw, items=items,
+                                  parse_ok=error is None)
     with store.db:
         if error is None:
             for it in items:
