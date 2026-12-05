@@ -71,6 +71,7 @@ let nextId = 1; const pending = new Map();
 worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); e.data.ok ? p.res(e.data) : p.rej(new Error(e.data.error)); } };
 function call(msg) { const id = nextId++; return new Promise((res, rej) => { pending.set(id, { res, rej }); worker.postMessage({ id, ...msg }); }); }
 async function eon(...argv) { const r = (await call({ cmd: "run", argv })).res; return r; }
+window.eon = eon;  // the same command line this page uses, so anyone can look from the console
 const $ = (id) => document.getElementById(id);
 let ready = false;
 function notReadyYet() {

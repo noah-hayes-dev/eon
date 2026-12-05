@@ -87,7 +87,7 @@
 - time-of-day scheduling
     note: planned, no code
 - browser demo (Pyodide, IndexedDB)
-    note: code exists but no unit test is named for it; checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI
+    note: code exists but no unit test is named for it; checked by tools/demo_browser_test.mjs and tools/demo_upgrade_test.mjs (headless Chrome), scripts that are not part of the unit suite or CI; the upgrade test starts from the database the published demo at 681e568 wrote and reaches schema 5 with the goal, report and chain intact
 - real trained model connected to the agent
     note: planned, no code
 - language-model planning or reasoning
