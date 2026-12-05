@@ -6,7 +6,9 @@ from . import core
 SOURCES = ("hn", "wikipedia", "feed")
 
 
-def add_goal(store, text: str, source_type: str, source_arg: str, every: str = "daily") -> str:
+def add_goal(store, text: str, source_type: str, source_arg: str, every: str = "daily", origin: dict = None) -> str:
+    """text is the goal description. origin (from interpret.py) carries the user's original instruction and provenance;
+    without it the goal is a direct user command and the text IS the original instruction."""
     if not text.strip():
         raise core.InvalidInput("goal text is empty")
     if source_type not in SOURCES:
@@ -20,6 +22,12 @@ def add_goal(store, text: str, source_type: str, source_arg: str, every: str = "
     with store.db:
         store.db.execute("INSERT INTO goals VALUES(?,?,?,?,?,?,?,?,?)",
                          (gid, text.strip(), "RUNNING", source_type, source_arg.strip(), core.EVERY[every], t, t, t))
+        if origin is None:
+            origin = {"origin": "direct", "original_instruction": text.strip(), "interpretation_event_id": None,
+                      "provenance": {"entered_by": "user via goal add"}}
+        store.db.execute("INSERT INTO goal_origin VALUES(?,?,?,?,?,?)",
+                         (gid, origin["original_instruction"], text.strip(), origin["origin"],
+                          origin.get("interpretation_event_id"), json.dumps(origin["provenance"], sort_keys=True, ensure_ascii=False)))
         sid = core.new_id("step")
         store.db.execute("INSERT INTO steps VALUES(?,?,?,?,?,?)",
                          (sid, gid, 1, "watch", json.dumps({"source": source_type, "arg": source_arg.strip()}), "read"))
@@ -32,6 +40,10 @@ def get_goal(store, gid: str):
     if row is None:
         raise core.InvalidInput(f"no such goal: {gid}")
     return row
+
+
+def get_origin(store, gid: str):
+    return store.db.execute("SELECT * FROM goal_origin WHERE goal_id=?", (gid,)).fetchone()
 
 
 def list_goals(store):
