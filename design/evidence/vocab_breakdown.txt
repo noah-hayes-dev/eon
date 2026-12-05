@@ -6,11 +6,12 @@ rows: 300   splits: {'test': 100, 'train': 200}
 | clarify-watch | watch | 15 | NEEDS_CLARIFICATION | required information is missing or the model asked for it |
 | remind | remind | 100 | UNSUPPORTED | action 'remind' is not implemented: EON has no reminder tool |
 | unknown | unknown | 40 | NOT_A_GOAL | the sentence was not read as a goal |
-| watch-hn | watch | 70 | ACCEPTED | all fields validated by the agent |
+| watch-hn | watch | 50 | NEEDS_CLARIFICATION | time of day is not supported, so the instruction is not accepted as stated |
+| watch-hn | watch | 20 | ACCEPTED | all fields validated by the agent |
 | watch-url | watch | 20 | UNSUPPORTED | source 'url' is only accepted as an explicit http(s) RSS/Atom feed address; watching an arbitrary web page is not implemented |
 | watch-wiki | watch | 40 | ACCEPTED | all fields validated by the agent |
 
-ACCEPTED rows: 110. Of these, 50 carry a time_hint that the agent validates and then ignores.
+ACCEPTED rows: 60. A further 50 watch rows were refused with a question only because they carry a time of day (the agent cannot honour it).
 
 schedule among reminders: {'once': 37, 'daily': 36, 'weekly': 42}
 
@@ -23,8 +24,8 @@ quoted rows (scenario card text, not real user speech):
 - S007 [remind] "Ask EON to remind you to check your email. How often: every day, in the evening." -> UNSUPPORTED
 - S005 [unknown] "Just talk to EON, not a task: tell EON your opinion about football scores." -> NOT_A_GOAL
 - S017 [unknown] "Just talk to EON, not a task: ask EON a quick question about how a car engine works." -> NOT_A_GOAL
-- S002 [watch-hn] "Ask EON to watch Hacker News for new posts about cybersecurity. How often: every week, at night." -> ACCEPTED
-- S009 [watch-hn] "Ask EON to watch Hacker News for new posts about climate change. How often: every hour, in the evening." -> ACCEPTED
+- S002 [watch-hn] "Ask EON to watch Hacker News for new posts about cybersecurity. How often: every week, at night." -> NEEDS_CLARIFICATION
+- S009 [watch-hn] "Ask EON to watch Hacker News for new posts about climate change. How often: every hour, in the evening." -> NEEDS_CLARIFICATION
 - S006 [watch-url] "Ask EON to watch the website bbc.com/news and tell you what is new. How often: every day. (Say the address aloud as you would.)" -> UNSUPPORTED
 - S022 [watch-url] "Ask EON to watch the website arstechnica.com and tell you what is new. How often: every day. (Say the address aloud as you would.)" -> UNSUPPORTED
 - S001 [watch-wiki] "Ask EON to tell you when the Wikipedia page 'Nile' changes. How often: every week." -> ACCEPTED
