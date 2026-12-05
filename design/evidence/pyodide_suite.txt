@@ -1,0 +1,8 @@
+$ node run_tests.mjs     # the whole unit suite under Pyodide 3.14.2, the runtime the browser demo uses
+....................ss.................................sss..........s.............................................................
+----------------------------------------------------------------------
+Ran 130 tests in 5.465s
+
+OK (skipped=6)
+
+python 3.14.2 ran 130 failures 0 errors 0

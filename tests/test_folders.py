@@ -141,6 +141,7 @@ class TestFolderLayout(StateCase):
         self.assertEqual(json.loads(open(os.path.join(folder, "STATE.json")).read())["last_tick"], 2)
 
 
+@unittest.skipIf(sys.platform == "emscripten", "a subprocess cannot be killed from inside the browser")
 class TestCrashBoundaries(unittest.TestCase):
     """One state directory per boundary: a kill in one case cannot leak into the next."""
 
@@ -220,6 +221,11 @@ class TestStoppingReasons(StateCase):
         g = goals.get_goal(self.store, gid)
         self.assertEqual(g["state"], "ABANDONED")
         self.assertTrue(g["state_reason"].startswith("USER_CANCELLED at"), g["state_reason"])
+
+    @unittest.skipIf(sys.platform == "emscripten", "the CLI is a subprocess, which the browser cannot run")
+    def test_status_shows_the_reason(self):
+        gid = goals.add_goal(self.store, "AI news", "hn", "ai", "hourly")
+        goals.cancel_goal(self.store, gid)
         r = eon(["--json", "status"], self.dir)
         self.assertIn(gid, json.loads(r.stdout)["state_reasons"])
 
