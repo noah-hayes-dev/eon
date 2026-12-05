@@ -93,6 +93,13 @@ def stats(store, goal_id=None):
             "last_ts": max((r["ts"] for r in rs), default=None)}
 
 
+def raw_bytes(store, evidence_id) -> bytes:
+    r = store.db.execute("SELECT payload, encoding FROM evidence WHERE id=?", (evidence_id,)).fetchone()
+    if r is None:
+        raise core.InvalidInput(f"no evidence {evidence_id}")
+    return zlib.decompress(bytes(r["payload"])) if r["encoding"] == ENCODING else bytes(r["payload"])
+
+
 def export(store, evidence_id, path):
     """Write the exact bytes that were fetched, so anyone can hash and parse them outside EON."""
     r = store.db.execute("SELECT * FROM evidence WHERE id=?", (evidence_id,)).fetchone()
