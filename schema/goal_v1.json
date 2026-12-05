@@ -1,0 +1,15 @@
+{
+  "title": "EON goal_v1: the model's output schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "source", "query", "url", "schedule", "time_hint", "needs_clarification"],
+  "properties": {
+    "action": {"enum": ["watch", "remind", "unknown"]},
+    "source": {"enum": ["hackernews", "wikipedia", "url", null]},
+    "query": {"type": ["string", "null"]},
+    "url": {"type": ["string", "null"]},
+    "schedule": {"enum": ["hourly", "daily", "weekly", "once", null]},
+    "time_hint": {"enum": ["morning", "noon", "evening", "night", null]},
+    "needs_clarification": {"type": ["string", "null"]}
+  }
+}
