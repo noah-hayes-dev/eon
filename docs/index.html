@@ -36,19 +36,22 @@
 <main>
   <h1>EON</h1>
   <p class="sub">Tell it what to keep an eye on. Close the tab. Come back. It remembers.</p>
-  <div class="honest" id="honest">Runs in your browser while this tab is open. State is stored on your device. v1 uses rules, not a language model.</div>
-  <div id="status">Loading Python in your browser (about 10 MB, first visit only)...</div>
+  <div class="honest" id="honest">Runs in your browser while this tab is open. State is stored on your device. Nothing runs while the tab is closed: when you come back, EON catches up on the checks it missed. v1 uses rules, not a language model.</div>
+  <div id="status">Loading Python in your browser (about 10 MB, first visit only). Start turns on by itself when it finishes.</div>
 
   <div class="card">
     <label for="topic">What should EON keep an eye on?</label>
     <input id="topic" type="text" value="ai agents" autocomplete="off">
+    <p class="meta" style="margin:6px 0 0">A few keywords work best today; full sentences come with the model.</p>
     <div class="row" style="margin-top:10px">
       <div><label for="src">Where</label>
-        <select id="src"><option value="hn">Hacker News (stories)</option><option value="wikipedia">A Wikipedia page's edits</option></select></div>
+        <select id="src"><option value="hn">Hacker News (stories)</option><option value="wikipedia">A Wikipedia page's edits</option></select>
+        <p class="meta" style="margin:6px 0 0">Those two are all this demo can watch. RSS feeds and your own site are not here yet.</p></div>
       <div><label for="every">Check</label>
         <select id="every"><option value="hourly">every hour</option><option value="daily">every day</option><option value="weekly">every week</option></select></div>
     </div>
-    <p style="margin:12px 0 0"><button id="start" disabled>Start</button></p>
+    <p style="margin:12px 0 0"><button id="start" disabled aria-describedby="startwait">Waiting for Python...</button></p>
+    <p class="meta" id="startwait" style="margin:6px 0 0">Start is off until the Python runtime finishes loading. It turns on by itself; there is nothing to click until then.</p>
     <div id="firstReport"></div>
   </div>
 
@@ -69,6 +72,10 @@ worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.d
 function call(msg) { const id = nextId++; return new Promise((res, rej) => { pending.set(id, { res, rej }); worker.postMessage({ id, ...msg }); }); }
 async function eon(...argv) { const r = (await call({ cmd: "run", argv })).res; return r; }
 const $ = (id) => document.getElementById(id);
+let ready = false;
+function notReadyYet() {
+  $("status").textContent = "Still loading Python (about 10 MB, first visit only). Start turns on by itself when it finishes.";
+}
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 function when(t) { return t ? new Date(t * 1000).toLocaleString() : "none"; }
 
@@ -98,10 +105,15 @@ async function init() {
   $("status").textContent = `Ready. EON ${st.version}, Python ${info.python}. ` + (info.restored ? "Restored your saved goals from this browser." : "No saved goals yet.");
   const caps = JSON.parse((await eon("--json", "capabilities")).out);
   $("caps").innerHTML = "<ul>" + caps.map((c) => `<li><span class="pill ${c.status === "PLANNED" ? "plan" : ""}">${c.status.toLowerCase()}</span> ${esc(c.name)}</li>`).join("") + "</ul>";
+  ready = true;
+  $("start").textContent = "Start";
   $("start").disabled = false; $("reset").disabled = false;
+  $("startwait").style.display = "none";
   await refresh();
 }
+$("topic").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!ready) { notReadyYet(); return; } $("start").click(); } });
 $("start").onclick = async () => {
+  if (!ready) { notReadyYet(); return; }
   const topic = $("topic").value.trim(); if (!topic) return;
   const src = $("src").value, every = $("every").value;
   $("start").disabled = true; $("start").textContent = "Working...";
