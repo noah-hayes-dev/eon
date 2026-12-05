@@ -5,7 +5,7 @@ import os
 import sys
 import datetime
 
-from . import __version__, core, goals, pipeline, watch
+from . import __version__, core, goals, interpret, pipeline, watch
 from .capabilities import CAPABILITIES
 from .store import Store
 
@@ -41,6 +41,10 @@ def build_parser():
     src.add_argument("--wikipedia", metavar="TITLE", help="watch the edit history of a Wikipedia page")
     src.add_argument("--feed", metavar="URL", help="watch an RSS or Atom feed")
     a.add_argument("--every", default="daily", choices=list(core.EVERY))
+    pr = g.add_parser("propose", help="validate a model's JSON output for a sentence and create a goal only if it passes")
+    pr.add_argument("text", help="the user's original sentence")
+    pr.add_argument("--model-output", required=True, help="the model's raw JSON output, or @FILE to read it from a file")
+    pr.add_argument("--model-id", default="unspecified")
     g.add_parser("list")
     s = g.add_parser("show"); s.add_argument("id")
     c = g.add_parser("cancel"); c.add_argument("id")
@@ -56,8 +60,9 @@ def build_parser():
 
 def main(argv=None, fetcher=watch.default_fetcher):
     args = build_parser().parse_args(argv)
-    store = Store(_state_dir(args))
+    store = None
     try:
+        store = Store(_state_dir(args))
         return _run(args, store, fetcher)
     except core.InvalidInput as e:
         print(f"error: {e}", file=sys.stderr)
@@ -66,7 +71,8 @@ def main(argv=None, fetcher=watch.default_fetcher):
         print(f"error: {e}", file=sys.stderr)
         return EXIT_INTERNAL
     finally:
-        store.close()
+        if store is not None:
+            store.close()
 
 
 def _run(args, store, fetcher):
@@ -75,6 +81,15 @@ def _run(args, store, fetcher):
             st, arg = ("hn", args.hn) if args.hn else ("wikipedia", args.wikipedia) if args.wikipedia else ("feed", args.feed)
             gid = goals.add_goal(store, args.text, st, arg, args.every)
             _print(args, {"goal_id": gid}, f"goal added: {gid}")
+        elif args.sub == "propose":
+            raw = args.model_output
+            if raw.startswith("@"):
+                with open(raw[1:], encoding="utf-8") as f:
+                    raw = f.read()
+            rec = interpret.interpret(store, args.text, lambda _t: raw, model_id=args.model_id, is_mock=None)
+            _print(args, rec, f"{rec['status']}" + (f"  goal {rec['goal_id']}" if rec["goal_id"] else "") +
+                   (f"\nneeds: {rec['required_clarification']}" if rec["required_clarification"] else "") + "\n" + "; ".join(rec["reasons"]))
+            return EXIT_OK if rec["status"] in (interpret.ACCEPTED, interpret.DUPLICATE) else EXIT_BAD_INPUT
         elif args.sub == "list":
             rows = goals.list_goals(store)
             _print(args, [dict(r) for r in rows], "\n".join(f"{r['id']}  {r['state']:<9} every {r['every_seconds']//3600}h  next {_ts(r['next_due_ts'])}  {r['text']}" for r in rows) or "no goals")
