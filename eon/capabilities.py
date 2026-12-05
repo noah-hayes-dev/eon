@@ -13,6 +13,11 @@ CAPABILITIES = [
     ("an instruction part EON cannot honour is never silently dropped: time of day is refused with a question, stray fields are reported", "IMPLEMENTED",
      ["tests.test_discarded.TestDiscarded.test_time_hint_is_never_accepted_and_dropped", "tests.test_discarded.TestDiscarded.test_every_nonnull_field_is_used_or_reported",
       "tests.test_discarded.TestDiscarded.test_discard_notice_still_shown_for_stray_fields"]),
+    ("evidence retention: the raw response behind every check is kept with its url, time, size and sha256 (eon evidence list, verify, stats, export)", "IMPLEMENTED",
+     ["tests.test_evidence.TestEvidence.test_raw_bytes_are_kept_exactly", "tests.test_evidence.TestEvidence.test_verify_passes_on_untouched_evidence",
+      "tests.test_evidence.TestEvidence.test_tampered_payload_is_caught_by_the_hash", "tests.test_evidence.TestEvidence.test_tamper_with_recomputed_hash_is_caught_by_the_audit_row",
+      "tests.test_evidence.TestEvidence.test_changed_item_list_is_caught", "tests.test_evidence.TestEvidence.test_unreadable_response_is_still_kept",
+      "tests.test_evidence.TestEvidence.test_export_gives_bytes_anyone_can_hash", "tests.test_evidence.TestEvidence.test_nothing_is_deleted"]),
     ("time-of-day scheduling", "PLANNED", []),
     ("browser demo (Pyodide, IndexedDB)", "CODE_ONLY", []),
     ("hash-chained audit log with tamper detection", "IMPLEMENTED", ["tests.test_store.TestStore.test_audit_tamper_detected"]),
@@ -43,4 +48,5 @@ CAVEATS = {
     "browser demo (Pyodide, IndexedDB)": "checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI",
     "external audit anchor (eon anchor, audit-verify --anchors): detects truncation, rebuild and replacement up to the last anchor": "protects nothing written after the newest anchor, nothing if the attacker controls the anchor store, and no automatic anchoring runs (design/AUDIT_ANCHOR_DESIGN.md)",
     "corrupted goal state is blocked, never executed": "covers invalid source, argument and interval only",
+    "evidence retention: the raw response behind every check is kept with its url, time, size and sha256 (eon evidence list, verify, stats, export)": "proves the stored copy is unchanged since the fetch, not that the source was truthful or that the report text followed from it; an attacker who rewrites the evidence row and the audit chain is only caught by an anchor taken before the edit; HTTP status and headers are not kept; nothing is ever deleted, so the state directory grows about 3 MB per goal per month at hourly checks (design/EVIDENCE_RETENTION.md)",
 }
