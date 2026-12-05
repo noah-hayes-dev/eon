@@ -25,7 +25,7 @@
     "source": {"hackernews": "hn", "wikipedia": "wikipedia", "url": "feed (only an explicit http(s) address containing rss, atom, feed or .xml)"},
     "schedule": {"hourly": 3600, "daily": 86400, "weekly": 604800, "once": "UNSUPPORTED for watch"},
     "action": {"watch": "creates goal", "remind": "UNSUPPORTED (no reminder tool)", "unknown": "NOT_A_GOAL"},
-    "time_hint": "validated, then ignored: the agent has no time-of-day scheduling"
+    "time_hint": "any non-null value on a watch returns NEEDS_CLARIFICATION: the agent has no time-of-day scheduling and will not accept the goal with part of it dropped"
   },
   "rules": [
     "The model never supplies goal_id, risk, state or confidence. Any extra field rejects the output.",
