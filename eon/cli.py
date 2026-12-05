@@ -59,7 +59,10 @@ def build_parser():
     r = sub.add_parser("report"); r.add_argument("id")
     sub.add_parser("status")
     sub.add_parser("capabilities")
-    sub.add_parser("audit-verify")
+    av = sub.add_parser("audit-verify")
+    av.add_argument("--anchors", metavar="FILE", help="also check anchor records (one JSON object per line) made by `eon anchor`")
+    an = sub.add_parser("anchor", help="print the audit log's anchor record and append it to anchors.jsonl in the state directory")
+    an.add_argument("--out", metavar="FILE", help="also append the record to FILE (put FILE somewhere this machine cannot rewrite)")
     return p
 
 
@@ -135,8 +138,40 @@ def _run(args, store, fetcher):
         obj = [{"name": n, "status": s, "tests": t} for n, s, t in CAPABILITIES]
         _print(args, obj, "\n".join(f"{s:<11} {n}" for n, s, t in CAPABILITIES))
         return EXIT_OK
+    if args.cmd == "anchor":
+        # The audit row for taking the anchor is written first, so the anchor covers it and a quiet log reports 0 uncovered rows.
+        store.audit("eon", "anchor.created", {"out": bool(args.out)})
+        rec = store.anchor_record()
+        line = json.dumps(rec, sort_keys=True)
+        for path in (os.path.join(store.state_dir, "anchors.jsonl"), args.out):
+            if path:
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+        _print(args, rec, line)
+        return EXIT_OK
     if args.cmd == "audit-verify":
         ok, bad = store.audit_verify()
-        _print(args, {"ok": ok, "first_bad_id": bad}, "audit chain OK" if ok else f"audit chain BROKEN at row {bad}")
+        res = {"ok": ok, "first_bad_id": bad, "anchors": None}
+        lines = ["audit chain OK" if ok else f"audit chain BROKEN at row {bad}"]
+        if args.anchors:
+            recs = []
+            with open(args.anchors, encoding="utf-8") as f:
+                for ln in f:
+                    if ln.strip():
+                        try:
+                            recs.append(json.loads(ln))
+                        except ValueError:
+                            recs.append(None)
+            v = store.verify_anchors(recs)
+            res["anchors"] = v
+            ok = ok and v["ok"]
+            res["ok"] = ok
+            lines.append(f"anchors checked: {v['checked']}, problems: {len(v['findings'])}")
+            lines += [f"  anchor {x['anchor']}: {x['finding']}" for x in v["findings"]]
+            if v["rows_after_newest_good_anchor"] is not None:
+                lines.append(f"rows written after the newest good anchor (not covered by any anchor): {v['rows_after_newest_good_anchor']}")
+        else:
+            lines.append("no anchors checked (the chain alone cannot see truncation or a rebuilt log)")
+        _print(args, res, "\n".join(lines))
         return EXIT_OK if ok else EXIT_INTERNAL
     return EXIT_BAD_INPUT
