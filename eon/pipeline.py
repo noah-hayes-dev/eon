@@ -3,7 +3,7 @@
 Only the 'watch' tool exists. REASON is not implemented (one fixed step per goal)."""
 import json
 
-from . import core, watch
+from . import core, goals, watch
 
 
 def recover_interrupted(store):
@@ -91,7 +91,30 @@ def write_report(store, goal, items, new, error, first_run):
     return {"report_id": rid, "goal_id": goal["id"], "did": did, "found": found, "needs": needs}
 
 
+def block_if_corrupt(store, goal):
+    """A goal row that fails the same checks add_goal applies is never executed. Returns a report or None."""
+    bad = None
+    if goal["source_type"] not in goals.SOURCES:
+        bad = f"unsupported source_type {goal['source_type']!r}"
+    elif not str(goal["source_arg"]).strip():
+        bad = "empty source_arg"
+    elif goal["every_seconds"] not in core.EVERY.values():
+        bad = f"invalid interval {goal['every_seconds']!r}"
+    if bad is None:
+        return None
+    with store.db:
+        store.db.execute("UPDATE goals SET state='BLOCKED', next_due_ts=NULL, updated_ts=? WHERE id=?", (core.now(), goal["id"]))
+    store.audit("eon", "goal.blocked", {"goal": goal["id"], "reason": bad})
+    rid = core.new_id("rep")
+    did, found, needs = "Did not run this goal.", "Nothing.", f"Your attention: the stored goal is invalid ({bad}). It is blocked, not deleted."
+    with store.db:
+        store.db.execute("INSERT INTO reports VALUES(?,?,?,?,?,?)", (rid, goal["id"], core.now(), did, found, needs))
+    return {"report_id": rid, "goal_id": goal["id"], "did": did, "found": found, "needs": needs}
+
+
 def tick(store, fetcher=watch.default_fetcher, only=None, now_ts=None):
     interrupted = recover_interrupted(store)
-    reports = [tick_goal(store, g, fetcher) for g in due_goals(store, now_ts if now_ts is not None else core.now(), only)]
+    reports = []
+    for g in due_goals(store, now_ts if now_ts is not None else core.now(), only):
+        reports.append(block_if_corrupt(store, g) or tick_goal(store, g, fetcher))
     return {"interrupted_recovered": interrupted, "reports": reports}
