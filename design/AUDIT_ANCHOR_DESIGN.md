@@ -1,6 +1,6 @@
 # Audit integrity: what the chain catches, and a design for an external anchor
 
-Status: DESIGN. The anchor is not implemented. The experiment below ran against the current code (tools/audit_attack_experiment.py, output in docs/evidence/audit_attack_experiment.txt).
+Status: DESIGN. The anchor is not implemented. The experiment below ran against the current code (tools/audit_attack_experiment.py, output in design/evidence/audit_attack_experiment.txt).
 
 ## What exists today
 Each audit row stores prev_hash and hash = SHA-256(prev_hash | ts | actor | action | detail). `eon audit-verify` walks the rows from the first and recomputes.

@@ -20,5 +20,11 @@ class TestCapabilities(unittest.TestCase):
                 self.assertEqual(tests, [], name)
 
 
+class TestPublishedRoot(unittest.TestCase):
+    def test_pages_root_holds_only_the_demo(self):
+        import os
+        self.assertEqual(sorted(os.listdir("docs")), ["eon_bundle.json", "index.html", "worker.js"])
+
+
 if __name__ == "__main__":
     unittest.main()

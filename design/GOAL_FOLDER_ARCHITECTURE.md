@@ -49,4 +49,4 @@ USER_CANCELLED (with time), BLOCKED_INVALID_STATE (what failed validation), FOLD
 1. folder created with the expected files; 2. a kill test at each write boundary (after temp files, after rename, after STATE.json, before the ledger row), each leaving a refused resume and a working `--recover`; 3. hand-edited STATE.json is refused; 4. two goals share no files; 5. folder deleted while the ledger is intact: reported, no crash; 6. after recovery the audit chain verifies and the next tick runs; 7. a restarted process shows the same state, next_due and seen set as before the kill (no invented continuity).
 
 ## Known limits
-Folders do not fix audit truncation (docs/AUDIT_ANCHOR_DESIGN.md). In the browser the tree is virtual (IndexedDB). Evidence retention costs disk and may hold third-party content; a retention limit and a note about what is stored belong in the README before it ships.
+Folders do not fix audit truncation (design/AUDIT_ANCHOR_DESIGN.md). In the browser the tree is virtual (IndexedDB). Evidence retention costs disk and may hold third-party content; a retention limit and a note about what is stored belong in the README before it ships.

@@ -19,7 +19,7 @@ This is version 0.1.3. It is small. The list below is everything it does.
 
 `eon capabilities` prints this list from the code, with the tests that back each item.
 
-- Validates a model's JSON output before any goal exists (`eon goal propose`, contract in `contract/eon.interpretation.1.json`, path explained in `docs/MODEL_TO_AGENT.md`). The tests for this use hand-written mock outputs. No trained model is connected.
+- Validates a model's JSON output before any goal exists (`eon goal propose`, contract in `contract/eon.interpretation.1.json`, path explained in `design/MODEL_TO_AGENT.md`). The tests for this use hand-written mock outputs. No trained model is connected.
 - Blocks a stored goal whose source or interval is invalid instead of running it.
 
 ## What it does not do
@@ -60,3 +60,7 @@ The tests use a fake fetcher and need no network. Each test gets its own state d
 ## License
 
 MIT. See LICENSE.
+
+## Where things are
+- `docs/` is the published demo site (GitHub Pages): only `index.html`, `worker.js` and `eon_bundle.json`. A test keeps it that way.
+- `design/` holds design notes, the vocabulary breakdown and recorded evidence. These are not published on the demo site.

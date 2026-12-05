@@ -1,4 +1,4 @@
-## Implemented and verified (6)
+## Implemented and verified (7)
 - goal ledger (add, list, show, cancel)
     PASS    tests.test_goals.TestGoals.test_add_and_list
     PASS    tests.test_goals.TestGoals.test_cancel
@@ -16,6 +16,9 @@
     PASS    tests.test_security_boundary.TestSecurityBoundary.test_only_two_call_sites_create_goals
     PASS    tests.test_security_boundary.TestSecurityBoundary.test_add_goal_is_reached_only_with_validated_spec
     PASS    tests.test_security_boundary.TestSecurityBoundary.test_dangerous_actions_never_validate_whatever_the_confidence
+- valid-but-unused model fields (time of day and others) are recorded and shown, never dropped silently
+    PASS    tests.test_discarded.TestDiscarded.test_time_hint_recorded_shown_and_reported
+    PASS    tests.test_discarded.TestDiscarded.test_every_nonnull_field_is_used_or_reported
 - tick: predict before act, measure, record
     PASS    tests.test_pipeline.TestPipeline.test_prediction_precedes_action
     PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
@@ -23,7 +26,7 @@
 ## Implemented but incompletely verified (7)
 - hash-chained audit log with tamper detection
     PASS    tests.test_store.TestStore.test_audit_tamper_detected
-    note: detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (docs/AUDIT_ANCHOR_DESIGN.md)
+    note: detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)
 - watch tool: Hacker News, Wikipedia page history, RSS/Atom feeds
     PASS    tests.test_watch.TestWatch.test_hn
     PASS    tests.test_watch.TestWatch.test_feed_rss
@@ -47,7 +50,9 @@
     PASS    tests.test_interpret.TestContract.test_corrupt_goal_row_is_blocked_not_run
     note: covers invalid source, argument and interval only
 
-## Planned or unavailable (8)
+## Planned or unavailable (9)
+- time-of-day scheduling (refused: reported as not honoured)
+    note: planned, no code
 - browser demo (Pyodide, IndexedDB)
     note: code exists but no unit test is named for it; checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI
 - real trained model connected to the agent
