@@ -1,0 +1,9 @@
+$ python3 - (real fetches, zlib level 9)
+hn 20 hits, query 'ai': raw 20305 bytes, zlib 4505 bytes (22% of raw)
+hn 20 hits, query 'climate policy': raw 29068 bytes, zlib 6568 bytes (23% of raw)
+wikipedia 10 revisions, 'Egypt': raw 2241 bytes, zlib 947 bytes (42% of raw)
+
+one goal checked hourly, 30 days: 720 rows
+  raw kept:      14.6 MB (at the largest measured size)
+  zlib kept:     3.2 MB
+  zlib measured above, mean per row: 4007 bytes -> 2.9 MB for 720 rows
