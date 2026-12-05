@@ -25,6 +25,19 @@ CREATE TABLE seen_items(goal_id TEXT NOT NULL REFERENCES goals(id), item_id TEXT
 CREATE TABLE reports(id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES goals(id), ts REAL NOT NULL, did TEXT NOT NULL, found TEXT NOT NULL, needs TEXT NOT NULL);
 CREATE TABLE audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail_json TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
 """),
+    (2, """
+CREATE TABLE goal_origin(
+  goal_id TEXT PRIMARY KEY REFERENCES goals(id),
+  original_instruction TEXT NOT NULL,
+  generated_description TEXT NOT NULL,
+  origin TEXT NOT NULL CHECK(origin IN('direct','interpretation','pre_origin_tracking')),
+  interpretation_event_id TEXT,
+  provenance_json TEXT NOT NULL);
+CREATE TRIGGER goal_origin_no_update BEFORE UPDATE ON goal_origin BEGIN SELECT RAISE(ABORT,'goal_origin is append-only'); END;
+CREATE TRIGGER goal_origin_no_delete BEFORE DELETE ON goal_origin BEGIN SELECT RAISE(ABORT,'goal_origin is append-only'); END;
+INSERT INTO goal_origin SELECT id, text, text, 'pre_origin_tracking', NULL,
+  '{"note":"goal existed before origin tracking; original instruction was not recorded separately, this is the text stored at the time"}' FROM goals;
+"""),
 ]
 
 
@@ -90,8 +103,8 @@ class Store:
             prev_hash = r["hash"]
         return True, None
 
-    def event(self, source: str, kind: str, payload: dict) -> str:
-        eid = core.new_id("ev")
+    def event(self, source: str, kind: str, payload: dict, eid: str = None) -> str:
+        eid = eid or core.new_id("ev")
         with self.db:
             self.db.execute("INSERT INTO events VALUES(?,?,?,?,?)",
                             (eid, core.now(), source, kind, json.dumps(payload, sort_keys=True)))
