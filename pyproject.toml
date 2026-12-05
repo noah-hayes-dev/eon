@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eon-agent"
-version = "0.1.0"
+version = "0.1.2"
 description = "A long-horizon agent core: give it a goal, it keeps checking across days and reports back."
 readme = "README.md"
 requires-python = ">=3.10"
