@@ -15,6 +15,11 @@ This is version 0.1.3. It is small. The list below is everything it does.
 - Records a failed check as failed, leaves its stored list unchanged, and says so in "Needs you".
 - Marks an action that was cut off mid-way as INTERRUPTED the next time it starts. It does not retry it.
 - Keeps a hash-chained audit log and can detect if a past entry was altered.
+- `eon anchor` writes a record you can keep somewhere this machine cannot rewrite, and `eon audit-verify --anchors` uses it to catch truncation, a rebuilt log or a replaced database. What it cannot catch is written in `design/AUDIT_ANCHOR_DESIGN.md`.
+- Keeps the raw response behind every check, compressed, with its url, time, size and SHA-256, so a past report can be re-checked later (`eon evidence list`, `verify`, `stats`, `export`). Nothing is ever deleted.
+- Gives each goal a folder: `STATE.json` is the resume point, `GOAL.md` and `LOG.md` are readable mirrors, each tick keeps its prediction, observation and evidence, and `eon resume` refuses if the folder and the ledger disagree. `eon resume --recover` rebuilds the folder from the ledger and moves half-written files to `quarantine/` instead of deleting them.
+- Records why a goal stopped or is struggling: `USER_CANCELLED`, `BLOCKED_INVALID_STATE`, `FOLDER_LEDGER_MISMATCH`, and `SOURCE_FAILING` after three failed checks in a row.
+- Refuses a time of day with a question instead of accepting the instruction and ignoring that part of it (`design/TIME_HINT_DECISION.md`).
 - Applies numbered, checksummed database migrations and refuses to open a database made by different code.
 
 `eon capabilities` prints this list from the code, with the tests that back each item.
@@ -39,6 +44,9 @@ python3 -m eon tick
 python3 -m eon tick --goal GOAL_ID --force   # run again now to see "nothing new" or the new items
 python3 -m eon report GOAL_ID
 python3 -m eon status
+python3 -m eon evidence list                 # the raw responses it kept, with hashes
+python3 -m eon resume GOAL_ID                # does the goal's folder still agree with the ledger?
+python3 -m eon anchor --out /path/offsite.jsonl   # a record to keep off this machine
 ```
 
 State is stored in `~/.local/share/eon` (or `$EON_HOME`, or `--state DIR`). Add `--json` before the command for machine-readable output.
