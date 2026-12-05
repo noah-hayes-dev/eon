@@ -20,7 +20,8 @@ def add_goal(store, text: str, source_type: str, source_arg: str, every: str = "
     gid = core.new_id("goal")
     t = core.now()
     with store.db:
-        store.db.execute("INSERT INTO goals VALUES(?,?,?,?,?,?,?,?,?)",
+        store.db.execute("INSERT INTO goals(id,text,state,source_type,source_arg,every_seconds,created_ts,updated_ts,next_due_ts)"
+                         " VALUES(?,?,?,?,?,?,?,?,?)",
                          (gid, text.strip(), "RUNNING", source_type, source_arg.strip(), core.EVERY[every], t, t, t))
         if origin is None:
             origin = {"origin": "direct", "original_instruction": text.strip(), "interpretation_event_id": None,
@@ -50,8 +51,10 @@ def list_goals(store):
     return store.db.execute("SELECT * FROM goals ORDER BY created_ts").fetchall()
 
 
-def cancel_goal(store, gid: str):
+def cancel_goal(store, gid: str, reason: str = None):
     get_goal(store, gid)
+    reason = reason or f"USER_CANCELLED at {core.now():.0f}"
     with store.db:
-        store.db.execute("UPDATE goals SET state='ABANDONED', next_due_ts=NULL, updated_ts=? WHERE id=?", (core.now(), gid))
-    store.audit("user", "goal.cancel", {"goal": gid})
+        store.db.execute("UPDATE goals SET state='ABANDONED', state_reason=?, next_due_ts=NULL, updated_ts=? WHERE id=?",
+                         (reason, core.now(), gid))
+    store.audit("user", "goal.cancel", {"goal": gid, "reason": reason})
