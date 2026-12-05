@@ -38,6 +38,9 @@ CREATE TRIGGER goal_origin_no_delete BEFORE DELETE ON goal_origin BEGIN SELECT R
 INSERT INTO goal_origin SELECT id, text, text, 'pre_origin_tracking', NULL,
   '{"note":"goal existed before origin tracking; original instruction was not recorded separately, this is the text stored at the time"}' FROM goals;
 """),
+    (3, """
+INSERT OR IGNORE INTO meta(key,value) VALUES('chain_id', lower(hex(randomblob(16))));
+"""),
 ]
 
 
@@ -102,6 +105,56 @@ class Store:
                 return False, r["id"]
             prev_hash = r["hash"]
         return True, None
+
+    def chain_id(self) -> str:
+        return self.db.execute("SELECT value FROM meta WHERE key='chain_id'").fetchone()["value"]
+
+    def anchor_record(self) -> dict:
+        """The state of the audit log, small enough to store somewhere this machine cannot silently rewrite."""
+        from . import __version__
+        import datetime
+        row = self.db.execute("SELECT COUNT(*) c, MAX(id) m FROM audit").fetchone()
+        head = self.db.execute("SELECT hash FROM audit ORDER BY id DESC LIMIT 1").fetchone()
+        if head is None:
+            raise core.InvalidInput("the audit log is empty; nothing to anchor")
+        return {"anchor_version": 1, "chain_id": self.chain_id(), "rows": row["c"], "last_id": row["m"], "head_hash": head["hash"],
+                "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "eon": __version__}
+
+    def verify_anchors(self, records: list) -> dict:
+        """Check anchors against the log. Findings use these names:
+        DIFFERENT_DATABASE  chain_id differs (a different or replaced database)
+        TRUNCATED           the log has fewer rows than the anchor recorded, or the anchored row is gone
+        ROWS_REMOVED        a row at or before the anchored row was deleted
+        HISTORY_CHANGED     the anchored row exists but its hash differs (edit, recompute or rebuild)
+        BAD_ANCHOR          the anchor record is malformed
+        Rows after the newest anchor are reported as uncovered; nothing about them is claimed."""
+        findings, newest = [], None
+        mine = self.chain_id()
+        total = self.db.execute("SELECT COUNT(*) c FROM audit").fetchone()["c"]
+        for i, a in enumerate(records, 1):
+            try:
+                cid, n, last, head = a["chain_id"], int(a["rows"]), int(a["last_id"]), a["head_hash"]
+                if not isinstance(cid, str) or not isinstance(head, str):
+                    raise ValueError
+            except (KeyError, TypeError, ValueError):
+                findings.append({"anchor": i, "finding": "BAD_ANCHOR"})
+                continue
+            if cid != mine:
+                findings.append({"anchor": i, "finding": "DIFFERENT_DATABASE"})
+                continue
+            row = self.db.execute("SELECT hash FROM audit WHERE id=?", (last,)).fetchone()
+            if total < n or row is None:
+                findings.append({"anchor": i, "finding": "TRUNCATED", "anchor_rows": n, "log_rows": total})
+                continue
+            upto = self.db.execute("SELECT COUNT(*) c FROM audit WHERE id<=?", (last,)).fetchone()["c"]
+            if upto != n:
+                findings.append({"anchor": i, "finding": "ROWS_REMOVED", "anchor_rows": n, "rows_up_to_anchor": upto})
+            elif row["hash"] != head:
+                findings.append({"anchor": i, "finding": "HISTORY_CHANGED", "at_row": last})
+            else:
+                newest = n if newest is None else max(newest, n)
+        return {"ok": not findings, "checked": len(records), "findings": findings,
+                "rows_after_newest_good_anchor": None if newest is None else total - newest}
 
     def event(self, source: str, kind: str, payload: dict, eid: str = None) -> str:
         eid = eid or core.new_id("ev")
