@@ -1,0 +1,94 @@
+"""SQLite store with numbered, checksummed migrations and a hash-chained audit log."""
+import hashlib
+import json
+import os
+import sqlite3
+
+from . import core
+
+MIGRATIONS = [
+    (1, """
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE events(id TEXT PRIMARY KEY, ts REAL NOT NULL, source TEXT NOT NULL, kind TEXT NOT NULL, payload_json TEXT NOT NULL);
+CREATE TABLE goals(id TEXT PRIMARY KEY, text TEXT NOT NULL, state TEXT NOT NULL,
+  source_type TEXT NOT NULL, source_arg TEXT NOT NULL, every_seconds INTEGER NOT NULL,
+  created_ts REAL NOT NULL, updated_ts REAL NOT NULL, next_due_ts REAL);
+CREATE TABLE steps(id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES goals(id), ordinal INTEGER NOT NULL,
+  tool TEXT NOT NULL, args_json TEXT NOT NULL, risk TEXT NOT NULL CHECK(risk IN('read','write','consequential')));
+CREATE TABLE predictions(id TEXT PRIMARY KEY, step_id TEXT NOT NULL REFERENCES steps(id), ts REAL NOT NULL, expected_json TEXT NOT NULL);
+CREATE TABLE actions(id TEXT PRIMARY KEY, step_id TEXT NOT NULL REFERENCES steps(id), prediction_id TEXT NOT NULL REFERENCES predictions(id),
+  requested_ts REAL NOT NULL, finished_ts REAL, outcome TEXT CHECK(outcome IN('OK','FAILED','INTERRUPTED')), output_json TEXT, error TEXT);
+CREATE TABLE measurements(id TEXT PRIMARY KEY, prediction_id TEXT NOT NULL REFERENCES predictions(id), action_id TEXT NOT NULL REFERENCES actions(id),
+  matched INTEGER NOT NULL, delta_json TEXT NOT NULL, ts REAL NOT NULL);
+CREATE TABLE seen_items(goal_id TEXT NOT NULL REFERENCES goals(id), item_id TEXT NOT NULL, title TEXT NOT NULL, link TEXT,
+  first_seen_ts REAL NOT NULL, action_id TEXT NOT NULL, PRIMARY KEY(goal_id,item_id));
+CREATE TABLE reports(id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES goals(id), ts REAL NOT NULL, did TEXT NOT NULL, found TEXT NOT NULL, needs TEXT NOT NULL);
+CREATE TABLE audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail_json TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+"""),
+]
+
+
+def _checksum(sql: str) -> str:
+    return hashlib.sha256(sql.encode()).hexdigest()
+
+
+class Store:
+    def __init__(self, state_dir: str):
+        self.state_dir = state_dir
+        os.makedirs(state_dir, exist_ok=True)
+        self.path = os.path.join(state_dir, "eon.db")
+        self.db = sqlite3.connect(self.path)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self._migrate()
+
+    def close(self):
+        self.db.close()
+
+    def _applied(self):
+        if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='meta'").fetchone():
+            return {}
+        return {int(r["key"].split("_")[1]): r["value"]
+                for r in self.db.execute("SELECT key,value FROM meta WHERE key LIKE 'migration_%'")}
+
+    def _migrate(self):
+        applied = self._applied()
+        for ver, sql in MIGRATIONS:
+            if ver in applied:
+                if applied[ver] != _checksum(sql):
+                    raise core.EonError(f"migration {ver} checksum mismatch: database was made by different code")
+                continue
+            self.db.executescript(sql)  # DDL commits implicitly; each migration is one script
+            with self.db:
+                self.db.execute("INSERT INTO meta(key,value) VALUES(?,?)", (f"migration_{ver}", _checksum(sql)))
+                self.db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES('schema_version',?)", (str(ver),))
+
+    def schema_version(self) -> int:
+        return int(self.db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()["value"])
+
+    def audit(self, actor: str, action: str, detail: dict):
+        prev = self.db.execute("SELECT hash FROM audit ORDER BY id DESC LIMIT 1").fetchone()
+        prev_hash = prev["hash"] if prev else "0" * 64
+        ts = core.now()
+        d = json.dumps(detail, sort_keys=True)
+        h = hashlib.sha256(f"{prev_hash}|{ts!r}|{actor}|{action}|{d}".encode()).hexdigest()
+        with self.db:
+            self.db.execute("INSERT INTO audit(ts,actor,action,detail_json,prev_hash,hash) VALUES(?,?,?,?,?,?)",
+                            (ts, actor, action, d, prev_hash, h))
+
+    def audit_verify(self):
+        """Return (ok, first_bad_id)."""
+        prev_hash = "0" * 64
+        for r in self.db.execute("SELECT * FROM audit ORDER BY id"):
+            h = hashlib.sha256(f"{prev_hash}|{r['ts']!r}|{r['actor']}|{r['action']}|{r['detail_json']}".encode()).hexdigest()
+            if r["prev_hash"] != prev_hash or r["hash"] != h:
+                return False, r["id"]
+            prev_hash = r["hash"]
+        return True, None
+
+    def event(self, source: str, kind: str, payload: dict) -> str:
+        eid = core.new_id("ev")
+        with self.db:
+            self.db.execute("INSERT INTO events VALUES(?,?,?,?,?)",
+                            (eid, core.now(), source, kind, json.dumps(payload, sort_keys=True)))
+        return eid

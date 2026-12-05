@@ -1,0 +1,121 @@
+"""Command line. Every command has --json for tests and scripts."""
+import argparse
+import json
+import os
+import sys
+import datetime
+
+from . import __version__, core, goals, pipeline, watch
+from .capabilities import CAPABILITIES
+from .store import Store
+
+EXIT_OK, EXIT_BAD_INPUT, EXIT_INTERNAL = 0, 2, 5
+
+
+def _ts(t):
+    return None if t is None else datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
+
+
+def _state_dir(args):
+    return args.state or os.environ.get("EON_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share", "eon")
+
+
+def _print(args, obj, text):
+    print(json.dumps(obj, indent=2, sort_keys=True) if args.json else text)
+
+
+def render_report(r):
+    return f"Did:       {r['did']}\nFound:     {r['found']}\nNeeds you: {r['needs']}"
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="eon", description="EON: a long-horizon agent core (rules-based, no language model).")
+    p.add_argument("--state", help="state directory (default: $EON_HOME or ~/.local/share/eon)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    g = sub.add_parser("goal").add_subparsers(dest="sub", required=True)
+    a = g.add_parser("add")
+    a.add_argument("text")
+    src = a.add_mutually_exclusive_group(required=True)
+    src.add_argument("--hn", metavar="QUERY", help="watch Hacker News stories matching QUERY")
+    src.add_argument("--wikipedia", metavar="TITLE", help="watch the edit history of a Wikipedia page")
+    src.add_argument("--feed", metavar="URL", help="watch an RSS or Atom feed")
+    a.add_argument("--every", default="daily", choices=list(core.EVERY))
+    g.add_parser("list")
+    s = g.add_parser("show"); s.add_argument("id")
+    c = g.add_parser("cancel"); c.add_argument("id")
+    t = sub.add_parser("tick", help="run one step for every goal that is due")
+    t.add_argument("--goal")
+    t.add_argument("--force", action="store_true", help="run the goal now even if it is not due yet")
+    r = sub.add_parser("report"); r.add_argument("id")
+    sub.add_parser("status")
+    sub.add_parser("capabilities")
+    sub.add_parser("audit-verify")
+    return p
+
+
+def main(argv=None, fetcher=watch.default_fetcher):
+    args = build_parser().parse_args(argv)
+    store = Store(_state_dir(args))
+    try:
+        return _run(args, store, fetcher)
+    except core.InvalidInput as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    except core.EonError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_INTERNAL
+    finally:
+        store.close()
+
+
+def _run(args, store, fetcher):
+    if args.cmd == "goal":
+        if args.sub == "add":
+            st, arg = ("hn", args.hn) if args.hn else ("wikipedia", args.wikipedia) if args.wikipedia else ("feed", args.feed)
+            gid = goals.add_goal(store, args.text, st, arg, args.every)
+            _print(args, {"goal_id": gid}, f"goal added: {gid}")
+        elif args.sub == "list":
+            rows = goals.list_goals(store)
+            _print(args, [dict(r) for r in rows], "\n".join(f"{r['id']}  {r['state']:<9} every {r['every_seconds']//3600}h  next {_ts(r['next_due_ts'])}  {r['text']}" for r in rows) or "no goals")
+        elif args.sub == "show":
+            g = goals.get_goal(store, args.id)
+            reps = store.db.execute("SELECT * FROM reports WHERE goal_id=? ORDER BY ts", (args.id,)).fetchall()
+            text = f"{g['id']}  {g['state']}\n{g['text']}\nsource: {g['source_type']} {g['source_arg']}\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}"
+            _print(args, {"goal": dict(g), "reports": [dict(x) for x in reps]}, text)
+        elif args.sub == "cancel":
+            goals.cancel_goal(store, args.id)
+            _print(args, {"goal_id": args.id, "state": "ABANDONED"}, f"goal {args.id} abandoned")
+        return EXIT_OK
+    if args.cmd == "tick":
+        if args.force and args.goal:
+            goals.get_goal(store, args.goal)
+            with store.db:
+                store.db.execute("UPDATE goals SET next_due_ts=? WHERE id=? AND state='RUNNING'", (core.now(), args.goal))
+        res = pipeline.tick(store, fetcher, only=args.goal)
+        text = "\n\n".join(f"[{x['goal_id']}]\n{render_report(x)}" for x in res["reports"]) or "nothing due"
+        if res["interrupted_recovered"]:
+            text += f"\n(recovered {len(res['interrupted_recovered'])} interrupted action(s); not retried)"
+        _print(args, res, text)
+        return EXIT_OK
+    if args.cmd == "report":
+        goals.get_goal(store, args.id)
+        rows = store.db.execute("SELECT * FROM reports WHERE goal_id=? ORDER BY ts", (args.id,)).fetchall()
+        _print(args, [dict(r) for r in rows], "\n\n".join(f"{_ts(r['ts'])}\n{render_report({'did': r['did'], 'found': r['found'], 'needs': r['needs']})}" for r in rows) or "no reports yet")
+        return EXIT_OK
+    if args.cmd == "status":
+        counts = {st: store.db.execute("SELECT COUNT(*) c FROM goals WHERE state=?", (st,)).fetchone()["c"] for st in ("RUNNING", "ABANDONED")}
+        ok, bad = store.audit_verify()
+        obj = {"version": __version__, "schema_version": store.schema_version(), "state_dir": store.state_dir, "goals": counts,
+               "audit_chain_ok": ok, "last_test_run": "UNKNOWN (EON does not run its own tests)"}
+        _print(args, obj, "\n".join(f"{k}: {v}" for k, v in obj.items()))
+        return EXIT_OK
+    if args.cmd == "capabilities":
+        obj = [{"name": n, "status": s, "tests": t} for n, s, t in CAPABILITIES]
+        _print(args, obj, "\n".join(f"{s:<11} {n}" for n, s, t in CAPABILITIES))
+        return EXIT_OK
+    if args.cmd == "audit-verify":
+        ok, bad = store.audit_verify()
+        _print(args, {"ok": ok, "first_bad_id": bad}, "audit chain OK" if ok else f"audit chain BROKEN at row {bad}")
+        return EXIT_OK if ok else EXIT_INTERNAL
+    return EXIT_BAD_INPUT

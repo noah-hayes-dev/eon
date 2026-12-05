@@ -1,0 +1,97 @@
+"""One tick: for each due goal run PREDICT -> ACT -> MEASURE -> LEARN(record) -> REPORT.
+
+Only the 'watch' tool exists. REASON is not implemented (one fixed step per goal)."""
+import json
+
+from . import core, watch
+
+
+def recover_interrupted(store):
+    """Any action with a request but no result was cut off. Mark it INTERRUPTED. Never retried here."""
+    rows = store.db.execute("SELECT id FROM actions WHERE finished_ts IS NULL").fetchall()
+    with store.db:
+        for r in rows:
+            store.db.execute("UPDATE actions SET finished_ts=?, outcome='INTERRUPTED', error='process ended before a result was recorded' WHERE id=?",
+                             (core.now(), r["id"]))
+    for r in rows:
+        store.audit("eon", "action.interrupted", {"action": r["id"]})
+    return [r["id"] for r in rows]
+
+
+def due_goals(store, now_ts, only=None):
+    q = "SELECT * FROM goals WHERE state='RUNNING' AND next_due_ts IS NOT NULL AND next_due_ts<=?"
+    args = [now_ts]
+    if only:
+        q += " AND id=?"
+        args.append(only)
+    return store.db.execute(q + " ORDER BY next_due_ts", args).fetchall()
+
+
+def tick_goal(store, goal, fetcher):
+    gid = goal["id"]
+    step = store.db.execute("SELECT * FROM steps WHERE goal_id=? ORDER BY ordinal LIMIT 1", (gid,)).fetchone()
+    first_run = store.db.execute("SELECT COUNT(*) c FROM seen_items WHERE goal_id=?", (gid,)).fetchone()["c"] == 0 and \
+        store.db.execute("SELECT COUNT(*) c FROM actions a JOIN steps s ON s.id=a.step_id WHERE s.goal_id=? AND a.outcome='OK'", (gid,)).fetchone()["c"] == 0
+    # PREDICT: written before the action
+    pid = core.new_id("pred")
+    expected = {"fetch": "ok", "new_items": "unknown"}
+    with store.db:
+        store.db.execute("INSERT INTO predictions VALUES(?,?,?,?)", (pid, step["id"], core.now(), json.dumps(expected)))
+    # ACT
+    aid = core.new_id("act")
+    with store.db:
+        store.db.execute("INSERT INTO actions(id,step_id,prediction_id,requested_ts) VALUES(?,?,?,?)", (aid, step["id"], pid, core.now()))
+    store.audit("eon", "action.request", {"action": aid, "tool": "watch", "source": goal["source_type"]})
+    items, error = None, None
+    try:
+        items = watch.run(goal["source_type"], goal["source_arg"], fetcher)
+    except core.EonError as e:
+        error = str(e)
+    # record the outcome, and new items, in one transaction
+    new = []
+    with store.db:
+        if error is None:
+            for it in items:
+                exists = store.db.execute("SELECT 1 FROM seen_items WHERE goal_id=? AND item_id=?", (gid, it["id"])).fetchone()
+                if not exists:
+                    store.db.execute("INSERT INTO seen_items VALUES(?,?,?,?,?,?)", (gid, it["id"], it["title"], it["link"], core.now(), aid))
+                    new.append(it)
+            store.db.execute("UPDATE actions SET finished_ts=?, outcome='OK', output_json=? WHERE id=?",
+                             (core.now(), json.dumps({"fetched": len(items), "new": len(new)}), aid))
+        else:
+            store.db.execute("UPDATE actions SET finished_ts=?, outcome='FAILED', error=? WHERE id=?", (core.now(), error, aid))
+        # MEASURE
+        matched = 1 if error is None else 0
+        store.db.execute("INSERT INTO measurements VALUES(?,?,?,?,?,?)",
+                         (core.new_id("meas"), pid, aid, matched, json.dumps({"expected_fetch": "ok", "actual_fetch": "ok" if matched else "failed"}), core.now()))
+        # schedule: success or failure, try again after one interval
+        store.db.execute("UPDATE goals SET next_due_ts=?, updated_ts=? WHERE id=?", (core.now() + goal["every_seconds"], core.now(), gid))
+    store.audit("eon", "action.finish", {"action": aid, "outcome": "OK" if error is None else "FAILED"})
+    return write_report(store, goal, items, new, error, first_run)
+
+
+def write_report(store, goal, items, new, error, first_run):
+    src = f"{goal['source_type']} '{goal['source_arg']}'"
+    if error is None:
+        did = f"Checked {src}: read {len(items)} items."
+        if first_run:
+            found = f"First look. {len(items)} items recorded as the starting point. Latest: " + "; ".join(i["title"] for i in items[:3])
+        elif new:
+            found = f"{len(new)} new since last check: " + "; ".join(f"{i['title']} ({i['link']})" for i in new[:10])
+        else:
+            found = "Nothing new since the last check."
+        needs = "Nothing."
+    else:
+        did = f"Tried to check {src}."
+        found = "Nothing. The check failed, so the stored list is unchanged."
+        needs = f"Your attention: {error}. EON will try again at the next interval."
+    rid = core.new_id("rep")
+    with store.db:
+        store.db.execute("INSERT INTO reports VALUES(?,?,?,?,?,?)", (rid, goal["id"], core.now(), did, found, needs))
+    return {"report_id": rid, "goal_id": goal["id"], "did": did, "found": found, "needs": needs}
+
+
+def tick(store, fetcher=watch.default_fetcher, only=None, now_ts=None):
+    interrupted = recover_interrupted(store)
+    reports = [tick_goal(store, g, fetcher) for g in due_goals(store, now_ts if now_ts is not None else core.now(), only)]
+    return {"interrupted_recovered": interrupted, "reports": reports}

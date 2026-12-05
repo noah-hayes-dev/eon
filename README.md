@@ -1,0 +1,59 @@
+# EON
+
+EON keeps checking something for you across days and tells you what changed.
+
+You give it a goal and a public source. Each time it runs ("a tick") it looks at the source, remembers what it saw last time, and writes a short report: what it did, what it found, and what it needs from you. State is kept in a local SQLite file, so it picks up where it stopped after a restart.
+
+This is version 0.1.0. It is small. The list below is everything it does.
+
+## What it does today
+
+- Keeps goals in a local SQLite database (add, list, show, cancel).
+- Watches three kinds of source: Hacker News search, the edit history of a Wikipedia page, and RSS or Atom feeds.
+- On each tick: writes a prediction before it acts, fetches the source, records the outcome, compares it with the prediction, and saves what is new.
+- Writes a report with three parts: Did, Found, Needs you.
+- Records a failed check as failed, leaves its stored list unchanged, and says so in "Needs you".
+- Marks an action that was cut off mid-way as INTERRUPTED the next time it starts. It does not retry it.
+- Keeps a hash-chained audit log and can detect if a past entry was altered.
+- Applies numbered, checksummed database migrations and refuses to open a database made by different code.
+
+`eon capabilities` prints this list from the code, with the tests that back each item.
+
+## What it does not do
+
+- It does not use a language model. It does not plan, reason or understand free text. You tell it the source with a flag.
+- It does not run in the background. Something else (cron, a timer, you) has to run `eon tick`.
+- It has no approval queue, no shell tool, no memory of facts beyond items it has seen, and no self-improvement. These are planned, not built.
+- It has no web interface yet.
+
+## Try it
+
+Needs Python 3.10 or newer. No other packages.
+
+```sh
+python3 -m eon goal add "New AI agent posts on Hacker News" --hn "ai agents" --every hourly
+python3 -m eon tick
+python3 -m eon tick --goal GOAL_ID --force   # run again now to see "nothing new" or the new items
+python3 -m eon report GOAL_ID
+python3 -m eon status
+```
+
+State is stored in `~/.local/share/eon` (or `$EON_HOME`, or `--state DIR`). Add `--json` before the command for machine-readable output.
+
+## Tests
+
+```sh
+python3 -m unittest discover -s tests -t . -v
+```
+
+The tests use a fake fetcher and need no network. Each test gets its own state directory.
+
+## Known limits
+
+- Tested on Python 3.10.12 only. The CI file lists 3.10 to 3.13 but has not run yet.
+- A source that changes its format will make a check fail. EON reports this, it does not guess.
+- The Wikipedia source uses English Wikipedia only.
+
+## License
+
+MIT. See LICENSE.
