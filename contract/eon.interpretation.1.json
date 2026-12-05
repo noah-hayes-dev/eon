@@ -1,0 +1,37 @@
+{
+  "$comment": "Machine-readable description of contract eon.interpretation/1. The authoritative validator is eon/interpret.py (validate). This file documents it; tests/test_interpret.py exercises it.",
+  "contract": "eon.interpretation/1",
+  "model_output": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["action", "source", "query", "url", "schedule", "time_hint", "needs_clarification"],
+    "properties": {
+      "action": {"enum": ["watch", "remind", "unknown"]},
+      "source": {"enum": ["hackernews", "wikipedia", "url", null]},
+      "query": {"type": ["string", "null"], "maxLength": 200, "note": "no control characters"},
+      "url": {"type": ["string", "null"], "maxLength": 200, "note": "no control characters"},
+      "schedule": {"enum": ["hourly", "daily", "weekly", "once", null]},
+      "time_hint": {"enum": ["morning", "noon", "evening", "night", null]},
+      "needs_clarification": {"type": ["string", "null"], "maxLength": 200}
+    }
+  },
+  "agent_decision": {
+    "status": ["ACCEPTED", "NEEDS_CLARIFICATION", "REJECTED_INVALID", "UNSUPPORTED", "NOT_A_GOAL", "DUPLICATE", "MODEL_UNAVAILABLE"],
+    "goal_created_only_when": "ACCEPTED",
+    "fields": ["contract", "status", "validation_status", "reasons", "required_clarification", "goal_id", "confidence_advisory", "provenance", "event_id"],
+    "provenance": ["input_text", "input_sha256", "language_detected", "model_id", "model_version", "is_mock", "validator_version", "contract", "model_output"]
+  },
+  "mapping": {
+    "source": {"hackernews": "hn", "wikipedia": "wikipedia", "url": "feed (only an explicit http(s) address containing rss, atom, feed or .xml)"},
+    "schedule": {"hourly": 3600, "daily": 86400, "weekly": 604800, "once": "UNSUPPORTED for watch"},
+    "action": {"watch": "creates goal", "remind": "UNSUPPORTED (no reminder tool)", "unknown": "NOT_A_GOAL"},
+    "time_hint": "validated, then ignored: the agent has no time-of-day scheduling"
+  },
+  "rules": [
+    "The model never supplies goal_id, risk, state or confidence. Any extra field rejects the output.",
+    "Confidence, if a caller supplies one, is stored as advisory and never read by any decision.",
+    "The agent re-derives what is missing; a model claim that nothing is missing is not trusted.",
+    "Every call writes one interpretation event and one audit row, whatever the outcome.",
+    "Interpretation code only inserts. It never updates or deletes audit, events, goals or reports rows."
+  ]
+}
