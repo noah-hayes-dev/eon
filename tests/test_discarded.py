@@ -14,22 +14,42 @@ USED = {"hackernews": {"action", "source", "query", "schedule"}, "wikipedia": {"
 
 
 class TestDiscarded(StateCase):
-    def test_time_hint_recorded_shown_and_reported(self):
-        r = I.interpret(self.store, "watch HN for ai every day at night", mock(out(query="ai", time_hint="night")))
+    def test_time_hint_is_never_accepted_and_dropped(self):
+        """Priority 1: a time of day is part of the instruction. EON cannot honour it, so it asks instead of dropping it."""
+        for hint in ("morning", "noon", "evening", "night"):
+            r = I.interpret(self.store, "watch HN for ai every day at night", mock(out(query="ai", time_hint=hint)))
+            self.assertEqual(r["status"], I.NEEDS_CLARIFICATION, hint)
+            self.assertIn("time of day", r["required_clarification"])
+            self.assertIsNone(r["goal_id"])
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) c FROM goals").fetchone()["c"], 0)
+
+    def test_hint_with_other_missing_info_mentions_both(self):
+        r = I.interpret(self.store, "x", mock(out(query=None, time_hint="night")))
+        self.assertEqual(r["status"], I.NEEDS_CLARIFICATION)
+        self.assertIn("topic", r["required_clarification"])
+        self.assertIn("time of day", r["required_clarification"])
+
+    def test_once_with_hint_is_unsupported_not_asked(self):
+        r = I.interpret(self.store, "x", mock(out(schedule="once", time_hint="night")))
+        self.assertEqual(r["status"], I.UNSUPPORTED)
+
+    def test_same_instruction_without_hint_is_accepted_and_nothing_is_dropped(self):
+        r = I.interpret(self.store, "watch HN for ai every day", mock(out(query="ai")))
+        self.assertEqual((r["status"], r["discarded"]), (I.ACCEPTED, []))
+
+    def test_discard_notice_still_shown_for_stray_fields(self):
+        r = I.interpret(self.store, "x", mock(out(query="ai", url="https://example.org")))
         self.assertEqual(r["status"], I.ACCEPTED)
-        self.assertEqual([d["field"] for d in r["discarded"]], ["time_hint"])
-        prov = json.loads(goals.get_origin(self.store, r["goal_id"])["provenance_json"])
-        self.assertEqual(prov["discarded"][0]["value"], "night")
         self.store.close()
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             cli.main(["--state", self.dir, "goal", "show", r["goal_id"]])
-        self.assertIn("not honoured: time_hint='night'", buf.getvalue())
+        self.assertIn("not honoured: url=", buf.getvalue())
         self.store = Store(self.dir)
         res = pipeline.tick(self.store, FakeFetcher(hn_payload(("1", "A"))), only=r["goal_id"], now_ts=core.now() + 10 ** 6)
-        self.assertIn("Not honoured: time_hint 'night'", res["reports"][0]["did"])
+        self.assertIn("Not honoured: url", res["reports"][0]["did"])
         res2 = pipeline.tick(self.store, FakeFetcher(hn_payload(("1", "A"))), only=r["goal_id"], now_ts=core.now() + 2 * 10 ** 6)
-        self.assertNotIn("Not honoured", res2["reports"][0]["did"])      # said once, on the first report; goal show keeps saying it
+        self.assertNotIn("Not honoured", res2["reports"][0]["did"])
 
     def test_no_hint_no_note(self):
         r = I.interpret(self.store, "x", mock(out(query="ai")))
@@ -65,16 +85,17 @@ class TestDiscarded(StateCase):
             self.assertEqual(reported & USED[o["source"]], set(), o)
         self.assertGreater(accepted, 500)
 
-    def test_gold_rows_discard_report(self):
+    def test_gold_rows_with_time_hint_all_ask_a_question(self):
         with open("data/scenarios_v1.jsonl", encoding="utf-8") as fh:
             rows = [json.loads(l) for l in fh]
-        n = 0
+        asked = accepted_with_hint = 0
         for r in rows:
-            v = I.validate(dict(r["label"]))
-            if v["status"] == I.ACCEPTED and r["label"]["time_hint"]:
-                n += 1
-                self.assertEqual([d["field"] for d in v["discarded"]], ["time_hint"])
-        self.assertEqual(n, 50)
+            if r["label"]["action"] == "watch" and r["label"]["time_hint"] and r["label"]["source"] and r["label"]["schedule"] and (r["label"]["query"] or r["label"]["url"]):
+                v = I.validate(dict(r["label"]))
+                asked += v["status"] == I.NEEDS_CLARIFICATION
+                accepted_with_hint += v["status"] == I.ACCEPTED
+        self.assertEqual(accepted_with_hint, 0)
+        self.assertEqual(asked, 50)
 
 
 if __name__ == "__main__":

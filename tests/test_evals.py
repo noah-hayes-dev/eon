@@ -36,9 +36,9 @@ class TestGold(unittest.TestCase):
             self.assertNotEqual(interpret.validate(dict(r["label"]))["status"], interpret.REJECTED_INVALID, r["scenario_id"])
 
     def test_gold_through_contract_exact_counts(self):
-        """Regression pin for the 110-of-300 figure: if the agent's tools or the contract change, this moves on purpose."""
+        """Regression pin for the 60-of-300 figure (110 before time-of-day instructions were refused with a question): if the agent's tools or the contract change, this moves on purpose."""
         res = S.check(self.rows, {r["scenario_id"]: json.dumps(r["label"]) for r in self.rows})
-        self.assertEqual((res["valid_json"], res["schema_valid"], res["accepted"]), (300, 300, 110))
+        self.assertEqual((res["valid_json"], res["schema_valid"], res["accepted"]), (300, 300, 60))
 
     def test_harness_detects_wrong_outputs(self):
         outs = {r["scenario_id"]: json.dumps(r["label"]) for r in self.rows}

@@ -7,9 +7,10 @@ CAPABILITIES = [
     ("checksummed migrations, with an honest backfill of old databases", "IMPLEMENTED", ["tests.test_store.TestStore.test_migration_checksum_mismatch", "tests.test_origin.TestOriginalInstruction.test_migration_backfills_old_database_honestly"]),
     ("original instruction and provenance kept on every goal, append-only", "IMPLEMENTED", ["tests.test_origin.TestOriginalInstruction.test_interpreted_goal_keeps_original_and_provenance", "tests.test_origin.TestOriginalInstruction.test_generated_text_and_original_disagree", "tests.test_origin.TestOriginalInstruction.test_origin_is_append_only"]),
     ("security boundary: goals only through the user's command or a validated interpretation", "IMPLEMENTED", ["tests.test_security_boundary.TestSecurityBoundary.test_only_two_call_sites_create_goals", "tests.test_security_boundary.TestSecurityBoundary.test_add_goal_is_reached_only_with_validated_spec", "tests.test_security_boundary.TestSecurityBoundary.test_dangerous_actions_never_validate_whatever_the_confidence"]),
-    ("valid-but-unused model fields (time of day and others) are recorded and shown, never dropped silently", "IMPLEMENTED",
-     ["tests.test_discarded.TestDiscarded.test_time_hint_recorded_shown_and_reported", "tests.test_discarded.TestDiscarded.test_every_nonnull_field_is_used_or_reported"]),
-    ("time-of-day scheduling (refused: reported as not honoured)", "PLANNED", []),
+    ("an instruction part EON cannot honour is never silently dropped: time of day is refused with a question, stray fields are reported", "IMPLEMENTED",
+     ["tests.test_discarded.TestDiscarded.test_time_hint_is_never_accepted_and_dropped", "tests.test_discarded.TestDiscarded.test_every_nonnull_field_is_used_or_reported",
+      "tests.test_discarded.TestDiscarded.test_discard_notice_still_shown_for_stray_fields"]),
+    ("time-of-day scheduling", "PLANNED", []),
     ("browser demo (Pyodide, IndexedDB)", "CODE_ONLY", []),
     ("hash-chained audit log with tamper detection", "IMPLEMENTED", ["tests.test_store.TestStore.test_audit_tamper_detected"]),
     ("watch tool: Hacker News, Wikipedia page history, RSS/Atom feeds", "IMPLEMENTED", ["tests.test_watch.TestWatch.test_hn", "tests.test_watch.TestWatch.test_feed_rss", "tests.test_watch.TestWatch.test_wikipedia"]),
@@ -35,7 +36,7 @@ CAPABILITIES = [
 CAVEATS = {
     "hash-chained audit log with tamper detection": "detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)",
     "watch tool: Hacker News, Wikipedia page history, RSS/Atom feeds": "suite uses a fake fetcher; the live network path was checked by hand, not by a test, and a source format change makes a check fail",
-    "interpretation contract: agent validates every model output before any goal exists (tested with MOCK model outputs only)": "no real model has ever produced an output; time_hint is validated then ignored",
+    "interpretation contract: agent validates every model output before any goal exists (tested with MOCK model outputs only)": "no real model has ever produced an output; the validator refuses a time of day with a question",
     "browser demo (Pyodide, IndexedDB)": "checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI",
     "corrupted goal state is blocked, never executed": "covers invalid source, argument and interval only",
 }

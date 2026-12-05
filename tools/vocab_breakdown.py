@@ -21,8 +21,8 @@ for kind in sorted({r["kind"] for r in rows}):
         reason = "; ".join(res[sample["scenario_id"]]["reasons"])
         print(f"| {kind} | {sample['label']['action']} | {n} | {status} | {reason} |")
 acc = [r for r in rows if res[r["scenario_id"]]["status"] == "ACCEPTED"]
-th = sum(1 for r in acc if r["label"]["time_hint"])
-print(f"\nACCEPTED rows: {len(acc)}. Of these, {th} carry a time_hint that the agent validates and then ignores.")
+th = sum(1 for r in rows if res[r["scenario_id"]]["status"] == "NEEDS_CLARIFICATION" and r["label"]["time_hint"] and r["label"]["action"] == "watch" and r["label"]["source"])
+print(f"\nACCEPTED rows: {len(acc)}. A further {th} watch rows were refused with a question only because they carry a time of day (the agent cannot honour it).")
 print("\nschedule among reminders:", dict(collections.Counter(r["label"]["schedule"] for r in rows if r["label"]["action"] == "remind")))
 print("\nquoted rows (scenario card text, not real user speech):")
 for kind in sorted({r["kind"] for r in rows}):
