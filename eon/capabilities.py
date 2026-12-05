@@ -25,7 +25,7 @@ CAPABILITIES = [
       "tests.test_folders.TestCrashBoundaries.test_a_real_kill_at_each_write_boundary", "tests.test_folders.TestCrashBoundaries.test_recovery_quarantines_instead_of_deleting",
       "tests.test_folders.TestCrashBoundaries.test_restarted_process_shows_the_same_state"]),
     ("stopping reasons recorded and shown (USER_CANCELLED, BLOCKED_INVALID_STATE, FOLDER_LEDGER_MISMATCH, SOURCE_FAILING)", "IMPLEMENTED",
-     ["tests.test_folders.TestStoppingReasons.test_cancel_records_a_reason", "tests.test_folders.TestStoppingReasons.test_blocked_goal_records_the_validation_failure",
+     ["tests.test_folders.TestStoppingReasons.test_cancel_records_a_reason", "tests.test_folders.TestStoppingReasons.test_status_shows_the_reason", "tests.test_folders.TestStoppingReasons.test_blocked_goal_records_the_validation_failure",
       "tests.test_folders.TestStoppingReasons.test_repeated_source_failure_is_shown_and_then_cleared"]),
     ("time-of-day scheduling", "PLANNED", []),
     ("browser demo (Pyodide, IndexedDB)", "CODE_ONLY", []),
