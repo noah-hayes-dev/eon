@@ -20,6 +20,7 @@ class TestCapabilities(unittest.TestCase):
                 self.assertEqual(tests, [], name)
 
 
+@unittest.skipUnless(__import__("os").path.isdir("docs"), "the docs directory is not in the browser build")
 class TestPublishedRoot(unittest.TestCase):
     def test_pages_root_holds_only_the_demo(self):
         import os
