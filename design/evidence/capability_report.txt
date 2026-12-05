@@ -24,13 +24,23 @@
     PASS    tests.test_pipeline.TestPipeline.test_prediction_precedes_action
     PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
 
-## Implemented but incompletely verified (8)
+## Implemented but incompletely verified (9)
 - external audit anchor (eon anchor, audit-verify --anchors): detects truncation, rebuild and replacement up to the last anchor
     PASS    tests.test_anchor.TestAnchor.test_truncation_caught
     PASS    tests.test_anchor.TestAnchor.test_edit_with_recompute_is_caught_by_the_anchor
     PASS    tests.test_anchor.TestAnchor.test_rebuild_with_id_counter_reset_caught
     PASS    tests.test_anchor.TestAnchor.test_replacement_by_a_different_database_caught
     note: protects nothing written after the newest anchor, nothing if the attacker controls the anchor store, and no automatic anchoring runs (design/AUDIT_ANCHOR_DESIGN.md)
+- evidence retention: the raw response behind every check is kept with its url, time, size and sha256 (eon evidence list, verify, stats, export)
+    PASS    tests.test_evidence.TestEvidence.test_raw_bytes_are_kept_exactly
+    PASS    tests.test_evidence.TestEvidence.test_verify_passes_on_untouched_evidence
+    PASS    tests.test_evidence.TestEvidence.test_tampered_payload_is_caught_by_the_hash
+    PASS    tests.test_evidence.TestEvidence.test_tamper_with_recomputed_hash_is_caught_by_the_audit_row
+    PASS    tests.test_evidence.TestEvidence.test_changed_item_list_is_caught
+    PASS    tests.test_evidence.TestEvidence.test_unreadable_response_is_still_kept
+    PASS    tests.test_evidence.TestEvidence.test_export_gives_bytes_anyone_can_hash
+    PASS    tests.test_evidence.TestEvidence.test_nothing_is_deleted
+    note: proves the stored copy is unchanged since the fetch, not that the source was truthful or that the report text followed from it; an attacker who rewrites the evidence row and the audit chain is only caught by an anchor taken before the edit; HTTP status and headers are not kept; nothing is ever deleted, so the state directory grows about 3 MB per goal per month at hourly checks (design/EVIDENCE_RETENTION.md)
 - hash-chained audit log with tamper detection
     PASS    tests.test_store.TestStore.test_audit_tamper_detected
     note: detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)

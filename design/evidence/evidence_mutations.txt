@@ -1,0 +1,26 @@
+$ python3 -m unittest tests.test_evidence        # before any mutation
+OK
+
+--- mutation: remove the hash comparison (HASH_MISMATCH)
+    (source edited, then the same tests)
+    FAILED (failures=1)
+    FAIL: test_tampered_payload_is_caught_by_the_hash (tests.test_evidence.TestEvidence)
+
+--- mutation: remove the audit-row comparison (NOT_IN_AUDIT)
+    (source edited, then the same tests)
+    FAILED (failures=1)
+    FAIL: test_tamper_with_recomputed_hash_is_caught_by_the_audit_row (tests.test_evidence.TestEvidence)
+
+--- mutation: remove the re-parse comparison (ITEMS_CHANGED)
+    (source edited, then the same tests)
+    FAILED (failures=2)
+    FAIL: test_changed_item_list_is_caught (tests.test_evidence.TestEvidence)
+    FAIL: test_cli_verify_exits_5_on_a_problem (tests.test_evidence.TestEvidence)
+
+--- mutation: remove the size comparison (SIZE_MISMATCH)
+    (source edited, then the same tests)
+    FAILED (failures=1)
+    FAIL: test_changed_size_metadata_is_caught (tests.test_evidence.TestEvidence)
+
+$ python3 -m unittest tests.test_evidence        # restored
+OK

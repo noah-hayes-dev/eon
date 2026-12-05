@@ -5,7 +5,7 @@ import os
 import sys
 import datetime
 
-from . import __version__, core, goals, interpret, pipeline, watch
+from . import __version__, core, evidence, goals, interpret, pipeline, watch
 from .capabilities import CAPABILITIES
 from .store import Store
 
@@ -61,6 +61,15 @@ def build_parser():
     sub.add_parser("capabilities")
     av = sub.add_parser("audit-verify")
     av.add_argument("--anchors", metavar="FILE", help="also check anchor records (one JSON object per line) made by `eon anchor`")
+    ev = sub.add_parser("evidence", help="the raw responses EON fetched: list, verify, stats, export")
+    evs = ev.add_subparsers(dest="sub", required=True)
+    for name, hlp in (("list", "one line per stored response"), ("verify", "re-hash and re-parse every stored response"),
+                      ("stats", "count and bytes kept")):
+        q = evs.add_parser(name, help=hlp)
+        q.add_argument("--goal")
+    ee = evs.add_parser("export", help="write the exact bytes that were fetched to a file")
+    ee.add_argument("id")
+    ee.add_argument("--out", required=True)
     an = sub.add_parser("anchor", help="print the audit log's anchor record and append it to anchors.jsonl in the state directory")
     an.add_argument("--out", metavar="FILE", help="also append the record to FILE (put FILE somewhere this machine cannot rewrite)")
     return p
@@ -137,6 +146,26 @@ def _run(args, store, fetcher):
     if args.cmd == "capabilities":
         obj = [{"name": n, "status": s, "tests": t} for n, s, t in CAPABILITIES]
         _print(args, obj, "\n".join(f"{s:<11} {n}" for n, s, t in CAPABILITIES))
+        return EXIT_OK
+    if args.cmd == "evidence":
+        if args.sub == "list":
+            rs = evidence.rows(store, args.goal)
+            obj = [{k: v for k, v in dict(r).items() if k != "payload"} for r in rs]
+            _print(args, obj, "\n".join(f"{r['id']}  {_ts(r['ts'])}  {r['source_type']} {r['source_arg']!r}  {r['size_bytes']}B  {r['sha256'][:16]}  {r['url']}" for r in rs) or "no evidence stored")
+        elif args.sub == "verify":
+            v = evidence.verify(store, args.goal)
+            text = f"evidence checked: {v['checked']}, problems: {len(v['findings'])}"
+            text += "".join(f"\n  {x['evidence']} ({x['goal']}): {x['finding']}" for x in v["findings"])
+            if not v["checked"]:
+                text += "\nno evidence stored yet"
+            _print(args, v, text)
+            return EXIT_OK if v["ok"] else EXIT_INTERNAL
+        elif args.sub == "stats":
+            st = evidence.stats(store, args.goal)
+            _print(args, st, "\n".join(f"{k}: {v}" for k, v in st.items()))
+        elif args.sub == "export":
+            r = evidence.export(store, args.id, args.out)
+            _print(args, r, f"wrote {r['size_bytes']} bytes of the response from {r['url']}\nsha256 {r['sha256']}\nfile {r['path']}")
         return EXIT_OK
     if args.cmd == "anchor":
         # The audit row for taking the anchor is written first, so the anchor covers it and a quiet log reports 0 uncovered rows.

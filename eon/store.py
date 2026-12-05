@@ -41,6 +41,14 @@ INSERT INTO goal_origin SELECT id, text, text, 'pre_origin_tracking', NULL,
     (3, """
 INSERT OR IGNORE INTO meta(key,value) VALUES('chain_id', lower(hex(randomblob(16))));
 """),
+    (4, """
+CREATE TABLE evidence(
+  id TEXT PRIMARY KEY, goal_id TEXT, action_id TEXT, ts REAL NOT NULL,
+  source_type TEXT NOT NULL, source_arg TEXT NOT NULL, url TEXT NOT NULL,
+  sha256 TEXT NOT NULL, size_bytes INTEGER NOT NULL, encoding TEXT NOT NULL,
+  payload BLOB NOT NULL, items_json TEXT NOT NULL, parse_ok INTEGER NOT NULL);
+CREATE INDEX evidence_goal ON evidence(goal_id, ts);
+"""),
 ]
 
 

@@ -72,13 +72,23 @@ def parse_items(source_type: str, raw: bytes):
     raise core.InvalidInput(f"unknown source type: {source_type}")
 
 
-def run(source_type: str, arg: str, fetcher=default_fetcher):
+def fetch(source_type: str, arg: str, fetcher=default_fetcher):
+    """Return (url, raw bytes). Fetching is separate from parsing so the raw bytes can be kept."""
     url = build_url(source_type, arg)
     try:
         raw = fetcher(url, TIMEOUT)
     except (core.EonError, OSError, ValueError) as e:
         raise core.EonError(f"fetch failed: {e}") from e
+    return url, raw
+
+
+def parse(source_type: str, raw: bytes):
     try:
         return parse_items(source_type, raw)
     except (KeyError, ValueError, ET.ParseError, TypeError) as e:
         raise core.EonError(f"could not read the response as {source_type}: {e}") from e
+
+
+def run(source_type: str, arg: str, fetcher=default_fetcher):
+    url, raw = fetch(source_type, arg, fetcher)
+    return parse(source_type, raw)

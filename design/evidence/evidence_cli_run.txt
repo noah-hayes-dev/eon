@@ -1,0 +1,49 @@
+$ eon --state DIR goal add "AI news" --hn ai --every hourly
+goal added: goal_11cda9cd4d6b
+$ eon --state DIR tick
+[goal_11cda9cd4d6b]
+Did:       Checked hn 'ai': read 20 items.
+Found:     First look. 20 items recorded as the starting point. Latest: Show HN: Status Pane – steer your AI agent's plan in real-time via terminal pane; OpenAI slapped with a human rights complaint over its climate pollution; Off-grid harvester draws three tablespoons of water a day from Saudi desert air
+
+$ eon --state DIR evidence list
+ev_ba0abbd05168  2026-12-05 20:21:49Z  hn 'ai'  20305B  66355216c8733279  https://hn.algolia.com/api/v1/search_by_date?query=ai&tags=story&hitsPerPage=20
+
+$ eon --state DIR evidence stats
+count: 1
+raw_bytes: 20305
+stored_bytes: 4505
+first_ts: 1796502109.4421358
+last_ts: 1796502109.4421358
+
+$ eon --state DIR evidence verify
+evidence checked: 1, problems: 0
+exit=0
+
+$ eon --state DIR evidence export ev_ba0abbd05168 --out DIR/raw.json
+wrote 20305 bytes of the response from https://hn.algolia.com/api/v1/search_by_date?query=ai&tags=story&hitsPerPage=20
+sha256 66355216c87332796ff0303710f181dbcae22a50a54b992743cea98a7cadf427
+file /tmp/tmp.T3AL8YP0Vg/raw.json
+$ sha256sum DIR/raw.json          # the same hash, computed outside EON
+66355216c87332796ff0303710f181dbcae22a50a54b992743cea98a7cadf427
+$ python3 -c "parse DIR/raw.json, print item count and first id"   # outside EON, no EON code
+20 items, first 50777205
+
+# attack 1: replace the stored payload, leave the recorded hash
+payload replaced
+$ eon --state DIR evidence verify
+evidence checked: 1, problems: 3
+  ev_ba0abbd05168 (goal_11cda9cd4d6b): SIZE_MISMATCH
+  ev_ba0abbd05168 (goal_11cda9cd4d6b): HASH_MISMATCH
+  ev_ba0abbd05168 (goal_11cda9cd4d6b): ITEMS_CHANGED
+exit=5
+
+# attack 2: also recompute the stored hash, so the payload and the row agree
+payload and row hash replaced
+$ eon --state DIR evidence verify     # the hash in the audit chain is the copy that disagrees
+evidence checked: 1, problems: 1
+  ev_ba0abbd05168 (goal_11cda9cd4d6b): NOT_IN_AUDIT
+exit=5
+$ eon --state DIR audit-verify        # the audit chain itself is untouched by a write to the evidence table
+audit chain OK
+no anchors checked (the chain alone cannot see truncation or a rebuilt log)
+exit=0
