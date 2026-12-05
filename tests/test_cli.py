@@ -4,6 +4,7 @@ import json
 import unittest
 
 from eon.cli import main
+from eon.store import MIGRATIONS
 from tests.helpers import StateCase, FakeFetcher, hn_payload
 
 
@@ -33,7 +34,7 @@ class TestCli(StateCase):
     def test_status_and_capabilities(self):
         code, out, _ = self.run_cli("--json", "status")
         s = json.loads(out)
-        self.assertEqual(s["schema_version"], 1)
+        self.assertEqual(s["schema_version"], MIGRATIONS[-1][0])
         self.assertTrue(s["audit_chain_ok"])
         code, out, _ = self.run_cli("--json", "capabilities")
         caps = json.loads(out)

@@ -96,8 +96,9 @@ def _run(args, store, fetcher):
         elif args.sub == "show":
             g = goals.get_goal(store, args.id)
             reps = store.db.execute("SELECT * FROM reports WHERE goal_id=? ORDER BY ts", (args.id,)).fetchall()
-            text = f"{g['id']}  {g['state']}\n{g['text']}\nsource: {g['source_type']} {g['source_arg']}\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}"
-            _print(args, {"goal": dict(g), "reports": [dict(x) for x in reps]}, text)
+            o = goals.get_origin(store, args.id)
+            text = f"{g['id']}  {g['state']}\nyour instruction: {o['original_instruction']}\ndescription (generated): {g['text']}\norigin: {o['origin']}\nsource: {g['source_type']} {g['source_arg']}\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}"
+            _print(args, {"goal": dict(g), "origin": dict(o), "reports": [dict(x) for x in reps]}, text)
         elif args.sub == "cancel":
             goals.cancel_goal(store, args.id)
             _print(args, {"goal_id": args.id, "state": "ABANDONED"}, f"goal {args.id} abandoned")
