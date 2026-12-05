@@ -3,7 +3,7 @@
 Only the 'watch' tool exists. REASON is not implemented (one fixed step per goal)."""
 import json
 
-from . import core, evidence, goals, watch
+from . import core, evidence, folders, goals, watch
 
 
 def recover_interrupted(store):
@@ -71,9 +71,47 @@ def tick_goal(store, goal, fetcher):
         store.db.execute("INSERT INTO measurements VALUES(?,?,?,?,?,?)",
                          (core.new_id("meas"), pid, aid, matched, json.dumps({"expected_fetch": "ok", "actual_fetch": "ok" if matched else "failed"}), core.now()))
         # schedule: success or failure, try again after one interval
-        store.db.execute("UPDATE goals SET next_due_ts=?, updated_ts=? WHERE id=?", (core.now() + goal["every_seconds"], core.now(), gid))
+        next_due = core.now() + goal["every_seconds"]
+        store.db.execute("UPDATE goals SET next_due_ts=?, updated_ts=? WHERE id=?", (next_due, core.now(), gid))
     store.audit("eon", "action.finish", {"action": aid, "outcome": "OK" if error is None else "FAILED"})
-    return write_report(store, goal, items, new, error, first_run)
+    report = write_report(store, goal, items, new, error, first_run)
+    if error is None:
+        clear_source_failure(store, gid)
+    else:
+        note_source_failure(store, gid, error)
+    tick_no = store.db.execute("SELECT COUNT(*) c FROM reports WHERE goal_id=?", (gid,)).fetchone()["c"]
+    fresh = store.db.execute("SELECT * FROM goals WHERE id=?", (gid,)).fetchone()
+    folders.write_tick(store, fresh, tick_no, expected, items or [], new, kept["evidence_id"] if kept else None,
+                       report, next_due)
+    return report
+
+
+def consecutive_failures(store, gid):
+    rows = store.db.execute("SELECT a.outcome FROM actions a JOIN steps s ON s.id=a.step_id WHERE s.goal_id=? "
+                            "ORDER BY a.requested_ts DESC", (gid,)).fetchall()
+    n = 0
+    for r in rows:
+        if r["outcome"] != "FAILED":
+            break
+        n += 1
+    return n
+
+
+def note_source_failure(store, gid, error):
+    """A run of failed checks is a reason to show the user, not a reason to stop trying."""
+    n = consecutive_failures(store, gid)
+    if n >= 3:
+        reason = f"SOURCE_FAILING: {n} checks in a row failed, last: {error}"
+        with store.db:
+            store.db.execute("UPDATE goals SET state_reason=?, updated_ts=? WHERE id=?", (reason, core.now(), gid))
+        store.audit("eon", "goal.source_failing", {"goal": gid, "failures": n})
+
+
+def clear_source_failure(store, gid):
+    row = store.db.execute("SELECT state_reason FROM goals WHERE id=?", (gid,)).fetchone()
+    if row and (row["state_reason"] or "").startswith("SOURCE_FAILING"):
+        with store.db:
+            store.db.execute("UPDATE goals SET state_reason=NULL WHERE id=?", (gid,))
 
 
 def write_report(store, goal, items, new, error, first_run):
@@ -113,7 +151,8 @@ def block_if_corrupt(store, goal):
     if bad is None:
         return None
     with store.db:
-        store.db.execute("UPDATE goals SET state='BLOCKED', next_due_ts=NULL, updated_ts=? WHERE id=?", (core.now(), goal["id"]))
+        store.db.execute("UPDATE goals SET state='BLOCKED', state_reason=?, next_due_ts=NULL, updated_ts=? WHERE id=?",
+                         (f"BLOCKED_INVALID_STATE: {bad}", core.now(), goal["id"]))
     store.audit("eon", "goal.blocked", {"goal": goal["id"], "reason": bad})
     rid = core.new_id("rep")
     did, found, needs = "Did not run this goal.", "Nothing.", f"Your attention: the stored goal is invalid ({bad}). It is blocked, not deleted."

@@ -5,7 +5,7 @@ import os
 import sys
 import datetime
 
-from . import __version__, core, evidence, goals, interpret, pipeline, watch
+from . import __version__, core, evidence, folders, goals, interpret, pipeline, watch
 from .capabilities import CAPABILITIES
 from .store import Store
 
@@ -61,6 +61,9 @@ def build_parser():
     sub.add_parser("capabilities")
     av = sub.add_parser("audit-verify")
     av.add_argument("--anchors", metavar="FILE", help="also check anchor records (one JSON object per line) made by `eon anchor`")
+    rs = sub.add_parser("resume", help="check that a goal's folder agrees with the ledger; --recover is the one explicit repair")
+    rs.add_argument("id")
+    rs.add_argument("--recover", action="store_true", help="rebuild STATE.json from the ledger and quarantine half-written files")
     ev = sub.add_parser("evidence", help="the raw responses EON fetched: list, verify, stats, export")
     evs = ev.add_subparsers(dest="sub", required=True)
     for name, hlp in (("list", "one line per stored response"), ("verify", "re-hash and re-parse every stored response"),
@@ -114,8 +117,12 @@ def _run(args, store, fetcher):
             g = goals.get_goal(store, args.id)
             reps = store.db.execute("SELECT * FROM reports WHERE goal_id=? ORDER BY ts", (args.id,)).fetchall()
             o = goals.get_origin(store, args.id)
-            text = f"{g['id']}  {g['state']}\nyour instruction: {o['original_instruction']}\ndescription (generated): {g['text']}\norigin: {o['origin']}{_not_honoured(o)}\nsource: {g['source_type']} {g['source_arg']}\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}"
-            _print(args, {"goal": dict(g), "origin": dict(o), "reports": [dict(x) for x in reps]}, text)
+            fol = folders.folder_for(store, g)
+            text = (f"{g['id']}  {g['state']}\nyour instruction: {o['original_instruction']}\ndescription (generated): {g['text']}"
+                    f"\norigin: {o['origin']}{_not_honoured(o)}\nsource: {g['source_type']} {g['source_arg']}"
+                    f"\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}\nfolder: {fol}"
+                    + (f"\nreason: {g['state_reason']}" if g["state_reason"] else ""))
+            _print(args, {"goal": dict(g), "origin": dict(o), "reports": [dict(x) for x in reps], "folder": fol}, text)
         elif args.sub == "cancel":
             goals.cancel_goal(store, args.id)
             _print(args, {"goal_id": args.id, "state": "ABANDONED"}, f"goal {args.id} abandoned")
@@ -139,14 +146,34 @@ def _run(args, store, fetcher):
     if args.cmd == "status":
         counts = {st: store.db.execute("SELECT COUNT(*) c FROM goals WHERE state=?", (st,)).fetchone()["c"] for st in ("RUNNING", "ABANDONED")}
         ok, bad = store.audit_verify()
+        reasons = {r["id"]: r["state_reason"] for r in store.db.execute("SELECT id,state_reason FROM goals WHERE state_reason IS NOT NULL").fetchall()}
         obj = {"version": __version__, "schema_version": store.schema_version(), "state_dir": store.state_dir, "goals": counts,
-               "audit_chain_ok": ok, "last_test_run": "UNKNOWN (EON does not run its own tests)"}
+               "state_reasons": reasons, "audit_chain_ok": ok, "last_test_run": "UNKNOWN (EON does not run its own tests)"}
         _print(args, obj, "\n".join(f"{k}: {v}" for k, v in obj.items()))
         return EXIT_OK
     if args.cmd == "capabilities":
         obj = [{"name": n, "status": s, "tests": t} for n, s, t in CAPABILITIES]
         _print(args, obj, "\n".join(f"{s:<11} {n}" for n, s, t in CAPABILITIES))
         return EXIT_OK
+    if args.cmd == "resume":
+        if args.recover:
+            r = folders.recover(store, args.id)
+            _print(args, r, f"recovered {args.id}: STATE.json rebuilt from the ledger ({r['new_state_sha256'][:16]})\n"
+                            f"quarantined: {len(r['quarantined'])} file(s)" + ((": " + ", ".join(r["quarantined"])) if r["quarantined"] else "") + f"\nfolder: {r['folder']}")
+            return EXIT_OK
+        r = folders.resume(store, args.id)
+        if not r["ok"] and r["finding"] != "FOLDER_MISSING":
+            if store.db.execute("SELECT state_reason FROM goals WHERE id=?", (args.id,)).fetchone()["state_reason"] != "FOLDER_LEDGER_MISMATCH":
+                with store.db:
+                    store.db.execute("UPDATE goals SET state_reason='FOLDER_LEDGER_MISMATCH', updated_ts=? WHERE id=?", (core.now(), args.id))
+                store.audit("eon", "folder.mismatch", {"goal": args.id, "finding": r["finding"]})
+        st = r["state"] or {}
+        text = (f"{args.id}: " + ("folder and ledger agree" if r["ok"] else f"refused: {r['finding']}")
+                + f"\nfolder: {r['folder']}"
+                + (f"\nstate: {st.get('state')}  last tick: {st.get('last_tick')}  next check: {_ts(st.get('next_due'))}" if st else "")
+                + f"\nrepair: eon resume {args.id} --recover  (rebuilds STATE.json from the ledger, quarantines half-written files)")
+        _print(args, r, text)
+        return EXIT_OK if r["ok"] else EXIT_INTERNAL
     if args.cmd == "evidence":
         if args.sub == "list":
             rs = evidence.rows(store, args.goal)

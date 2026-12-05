@@ -1,0 +1,22 @@
+$ python3 -m unittest tests.test_folders          # before any mutation
+    OK
+
+--- mutation: resume accepts STATE.json without comparing it with the ledger row
+    FAIL: test_hand_edited_state_is_refused (tests.test_folders.TestFolderLayout)
+    FAILED (failures=1)
+
+--- mutation: the crash hook never fires, so a tick is never interrupted
+    FAIL: test_a_real_kill_at_each_write_boundary (tests.test_folders.TestCrashBoundaries) (boundary='after_temps')
+    FAIL: test_a_real_kill_at_each_write_boundary (tests.test_folders.TestCrashBoundaries) (boundary='after_rename')
+    FAIL: test_a_real_kill_at_each_write_boundary (tests.test_folders.TestCrashBoundaries) (boundary='after_state')
+    FAIL: test_a_real_kill_at_each_write_boundary (tests.test_folders.TestCrashBoundaries) (boundary='before_ledger')
+    FAIL: test_recovery_quarantines_instead_of_deleting (tests.test_folders.TestCrashBoundaries)
+    FAIL: test_restarted_process_shows_the_same_state (tests.test_folders.TestCrashBoundaries)
+    FAILED (failures=6)
+
+--- mutation: recovery leaves half-written files where they are instead of quarantining them
+    FAIL: test_recovery_quarantines_instead_of_deleting (tests.test_folders.TestCrashBoundaries)
+    FAILED (failures=1)
+
+$ python3 -m unittest tests.test_folders          # restored
+    OK

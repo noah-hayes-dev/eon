@@ -49,6 +49,10 @@ CREATE TABLE evidence(
   payload BLOB NOT NULL, items_json TEXT NOT NULL, parse_ok INTEGER NOT NULL);
 CREATE INDEX evidence_goal ON evidence(goal_id, ts);
 """),
+    (5, """
+ALTER TABLE goals ADD COLUMN state_reason TEXT;
+CREATE TABLE goal_folder(goal_id TEXT PRIMARY KEY REFERENCES goals(id), folder TEXT NOT NULL, created_ts REAL NOT NULL);
+"""),
 ]
 
 

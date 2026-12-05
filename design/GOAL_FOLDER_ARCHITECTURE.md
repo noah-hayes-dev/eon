@@ -1,4 +1,4 @@
-# Folder-per-goal architecture (DESIGN ONLY: nothing in this document is implemented)
+# Folder-per-goal architecture (IMPLEMENTED, schema migration 5)
 
 Principle: a restarted process recovers the goal's actual recorded state. It never infers continuity from anything it cannot read back from disk, and when what it reads disagrees with itself it stops and says so.
 
@@ -50,3 +50,39 @@ USER_CANCELLED (with time), BLOCKED_INVALID_STATE (what failed validation), FOLD
 
 ## Known limits
 Folders do not fix audit truncation (design/AUDIT_ANCHOR_DESIGN.md). In the browser the tree is virtual (IndexedDB). Evidence retention costs disk and may hold third-party content; a retention limit and a note about what is stored belong in the README before it ships.
+
+## Implemented behaviour (v0.1.4)
+
+Built as specified above, with four decisions worth naming:
+
+1. **STATE.json is a projection of the ledger, not a second source of truth.** `--recover` rebuilds it
+   from SQLite (state, reason, next due, seen set, audit head) and appends a `folder.recovered` audit
+   row carrying the old and new hashes. The crashed tick's files are moved to `quarantine/`, never
+   deleted. So recovery restores the recorded state; it does not resurrect an uncommitted tick's files.
+2. **The kill is real.** `EON_CRASH_AT` names a write boundary and the process SIGKILLs itself there,
+   so there is no exception handler, no `atexit`, no flush. The tests assert `returncode == -9`. This
+   is a test hook in production code; it does nothing unless the variable is set.
+3. **SOURCE_FAILING is shown, not a stop.** After three failed checks in a row the goal keeps its
+   RUNNING state and carries `state_reason = "SOURCE_FAILING: N checks in a row failed, last: ..."`,
+   which clears on the next success. Stopping a goal because a feed was down for three hours would be
+   worse than telling the user. NEEDS_USER has no producer yet and is not implemented.
+4. **A mismatch is recorded when someone looks.** `eon resume` is read-only; the CLI writes the
+   `FOLDER_LEDGER_MISMATCH` reason and a `folder.mismatch` audit row when it refuses. Nothing checks
+   the folder on every tick, so a mismatch sits unnoticed until a resume or a report is asked for.
+
+What `eon resume` compares: STATE.json's own hash against the ledger's last `folder.written` (or
+`folder.recovered`) row, the seen-set hash, the audit hash STATE.json points at (so a rebuilt chain
+is noticed), and the next due time. Any disagreement refuses the resume with the finding named.
+
+Limits, unchanged from the design: folders do not fix audit truncation
+(`design/AUDIT_ANCHOR_DESIGN.md`), the browser demo has no filesystem tree (IndexedDB only), and
+evidence files in `ticks/` duplicate what the `evidence` table holds, which is a deliberate second
+copy of the raw bytes at the point of use.
+
+Mutation checks (`design/evidence/folder_mutations.txt`): dropping the STATE.json-versus-ledger
+comparison, making the crash hook a no-op, and leaving half-written files in place each make at least
+one test fail.
+
+A real run is in `design/evidence/folder_cli_run.txt`: a live tick, the folder tree, `resume` agreeing,
+a SIGKILL mid-write (`returncode=-9`), `resume` refusing with exit 5, `--recover` quarantining the
+half-written STATE.json, `resume` agreeing again, and the audit chain verifying.
