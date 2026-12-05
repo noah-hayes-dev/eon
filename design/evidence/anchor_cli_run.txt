@@ -1,0 +1,25 @@
+$ eon --state DIR goal add "test goal" --hn ai
+goal added: goal_75691fea8b0a
+$ eon --state DIR tick
+[goal_75691fea8b0a]
+Did:       Checked hn 'ai': read 20 items.
+Found:     First look. 20 items recorded as the starting point. Latest: Show HN: Status Pane – steer your AI agent's plan in real-time via terminal pane; OpenAI slapped with a human rights complaint over its climate pollution; Off-grid harvester draws three tablespoons of water a day from Saudi desert air
+$ eon --state DIR anchor --out DIR/outside.jsonl
+{"anchor_version": 1, "at": "2026-12-05T20:20:00Z", "chain_id": "46be7bd8054cd3f037377e80eb98372c", "eon": "0.1.3", "head_hash": "62983dea818c81cd76d83c7709fc307fa7eac65e6fe187f012d35adf3941cc4d", "last_id": 4, "rows": 4}
+$ eon --state DIR audit-verify --anchors DIR/outside.jsonl
+audit chain OK
+anchors checked: 1, problems: 0
+rows written after the newest good anchor (not covered by any anchor): 0
+exit=0
+
+# attack: delete the last two audit rows directly in sqlite
+rows now: 2
+$ eon --state DIR audit-verify            # chain alone
+audit chain OK
+no anchors checked (the chain alone cannot see truncation or a rebuilt log)
+exit=0
+$ eon --state DIR audit-verify --anchors DIR/outside.jsonl
+audit chain OK
+anchors checked: 1, problems: 1
+  anchor 1: TRUNCATED
+exit=5

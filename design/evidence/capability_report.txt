@@ -24,7 +24,13 @@
     PASS    tests.test_pipeline.TestPipeline.test_prediction_precedes_action
     PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
 
-## Implemented but incompletely verified (7)
+## Implemented but incompletely verified (8)
+- external audit anchor (eon anchor, audit-verify --anchors): detects truncation, rebuild and replacement up to the last anchor
+    PASS    tests.test_anchor.TestAnchor.test_truncation_caught
+    PASS    tests.test_anchor.TestAnchor.test_edit_with_recompute_is_caught_by_the_anchor
+    PASS    tests.test_anchor.TestAnchor.test_rebuild_with_id_counter_reset_caught
+    PASS    tests.test_anchor.TestAnchor.test_replacement_by_a_different_database_caught
+    note: protects nothing written after the newest anchor, nothing if the attacker controls the anchor store, and no automatic anchoring runs (design/AUDIT_ANCHOR_DESIGN.md)
 - hash-chained audit log with tamper detection
     PASS    tests.test_store.TestStore.test_audit_tamper_detected
     note: detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)
