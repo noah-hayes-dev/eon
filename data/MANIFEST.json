@@ -1,0 +1,25 @@
+{
+  "manifest_version": 1,
+  "files": {
+    "data/scenarios_v1.jsonl": {
+      "sha256": "b7a7dc4dfdf9120a3a0dca7c39cef801e3d98c554ce72afaa8be2cf07db46555",
+      "rows": 300,
+      "splits": {
+        "train": 200,
+        "test": 100
+      },
+      "origin": "generated scenario cards (gen_scenarios_v1.py), NOT real user speech",
+      "pinned_by": "tests/test_evals.py::test_dataset_hash_pinned"
+    },
+    "schema/goal_v1.json": {
+      "sha256": "20389d704ed08004e584c6af2fab1a668dd47baa4f1c0eaae06facf61684640b",
+      "checked_against": "eon/interpret.py constants by tests/test_evals.py::test_schema_file_matches_validator"
+    },
+    "contract/eon.interpretation.1.json": {
+      "sha256": "5fe91c6afc028cb9932924e5b7e8037659f81cc5321225737db6c96d52125fce"
+    }
+  },
+  "not_in_this_repo": [
+    "train_v2 (755 rows), dev_v2 (62), test_v2 (196, TESTSET.lock v4), heldout_handwritten (95): counts as stated in Noah's brief; I have not opened these files. They belong to the model lane. A versioned reference (file hashes) is to be supplied by that lane before they are cited as reproducible."
+  ]
+}
