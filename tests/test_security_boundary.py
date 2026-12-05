@@ -36,14 +36,17 @@ class TestSecurityBoundary(StateCase):
                     found[fn] = len(c)
         self.assertEqual(found, {"cli.py": 1, "interpret.py": 1})
 
-    def test_only_two_modules_execute_the_watch_tool(self):
+    def test_only_one_module_executes_the_watch_tool(self):
+        """Static proof: the network fetch (watch.fetch) and the parse (watch.parse) are called from pipeline.py only.
+        evidence.py re-parses stored bytes with watch.parse_items, which touches no network."""
         found = {}
         for fn in sorted(os.listdir(self.EON)):
             if fn.endswith(".py") and fn != "watch.py":
-                c = [n for n in _calls_to(os.path.join(self.EON, fn), "run") if isinstance(n.func, ast.Attribute) and getattr(n.func.value, "id", "") == "watch"]
+                c = [n for n in _calls_to(os.path.join(self.EON, fn), "fetch") + _calls_to(os.path.join(self.EON, fn), "parse")
+                     if isinstance(n.func, ast.Attribute) and getattr(n.func.value, "id", "") == "watch"]
                 if c:
                     found[fn] = len(c)
-        self.assertEqual(found, {"pipeline.py": 1})
+        self.assertEqual(found, {"pipeline.py": 2})
 
     def test_add_goal_is_reached_only_with_validated_spec(self):
         """Dynamic proof over 3000 deterministic fuzz outputs: add_goal is called if and only if validate() says ACCEPTED,
