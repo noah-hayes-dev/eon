@@ -163,6 +163,7 @@ def interpret(store, text: str, model, model_id: str = "unspecified", model_vers
     prov = {"input_text": text, "input_sha256": hashlib.sha256(text.encode()).hexdigest(),
             "language_detected": detect_language(text), "model_id": model_id, "model_version": model_version,
             "is_mock": is_mock, "validator_version": VALIDATOR_VERSION, "contract": CONTRACT}
+    eid = core.new_id("ev")
     raw, err, decision = None, None, None
     try:
         raw = model(text)
@@ -183,12 +184,14 @@ def interpret(store, text: str, model, model_id: str = "unspecified", model_vers
             goal_id = dup
         else:
             goal_id = goals.add_goal(store, decision["spec"]["text"], decision["spec"]["source_type"],
-                                     decision["spec"]["source_arg"], decision["spec"]["every"])
+                                     decision["spec"]["source_arg"], decision["spec"]["every"],
+                                     origin={"origin": "interpretation", "original_instruction": text,
+                                             "interpretation_event_id": eid, "provenance": prov})
     conf = confidence if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and 0 <= confidence <= 1 else None
     rec = {"contract": CONTRACT, "status": decision["status"], "validation_status": "PASSED" if decision["status"] in (ACCEPTED, DUPLICATE) else "NOT_PASSED",
            "reasons": decision["reasons"], "required_clarification": decision["clarification"], "goal_id": goal_id,
            "confidence_advisory": conf, "provenance": prov}
-    eid = store.event("interpret", "interpretation", rec)
+    store.event("interpret", "interpretation", rec, eid=eid)
     store.audit("interpret", "interpretation." + decision["status"].lower(), {"event": eid, "goal": goal_id, "input_sha256": prov["input_sha256"]})
     rec["event_id"] = eid
     return rec
