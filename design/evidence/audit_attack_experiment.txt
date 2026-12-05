@@ -1,0 +1,8 @@
+baseline (no attack): (True, None) | anchor row matches
+anchor = (row count, last row id, head hash), recorded OUTSIDE the database. This check exists only in this experiment script, not in the repo.
+1 edit a middle row's detail, no rehash                 audit_verify=(False, 3)     anchor_check=anchor row matches
+2 delete the last row                                   audit_verify=(True, None)   anchor_check=TRUNCATED (fewer rows than anchor)
+3 delete the last three rows                            audit_verify=(True, None)   anchor_check=TRUNCATED (fewer rows than anchor)
+4 edit a middle row AND recompute the chain after it    audit_verify=(True, None)   anchor_check=ANCHOR MISMATCH (history changed)
+5 rebuild the whole log (same events, new timestamps)   audit_verify=(True, None)   anchor_check=ANCHOR MISMATCH (history changed)
+6 truncate to 4 rows then append 3 forged rows          audit_verify=(True, None)   anchor_check=ANCHOR MISMATCH (history changed)
