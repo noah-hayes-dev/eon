@@ -33,7 +33,7 @@ CAPABILITIES = [
 
 # Known weaknesses, written next to the capability so a report cannot round up. A capability with a caveat is never "verified".
 CAVEATS = {
-    "hash-chained audit log with tamper detection": "detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (docs/AUDIT_ANCHOR_DESIGN.md)",
+    "hash-chained audit log with tamper detection": "detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)",
     "watch tool: Hacker News, Wikipedia page history, RSS/Atom feeds": "suite uses a fake fetcher; the live network path was checked by hand, not by a test, and a source format change makes a check fail",
     "interpretation contract: agent validates every model output before any goal exists (tested with MOCK model outputs only)": "no real model has ever produced an output; time_hint is validated then ignored",
     "browser demo (Pyodide, IndexedDB)": "checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI",
