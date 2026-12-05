@@ -1,0 +1,71 @@
+## Implemented and verified (7)
+- goal ledger (add, list, show, cancel)
+    PASS    tests.test_goals.TestGoals.test_add_and_list
+    PASS    tests.test_goals.TestGoals.test_cancel
+- persistent state across restarts (SQLite)
+    PASS    tests.test_store.TestStore.test_restart_persistence
+    PASS    tests.test_interpret.TestContract.test_goal_and_decision_survive_restart
+- checksummed migrations, with an honest backfill of old databases
+    PASS    tests.test_store.TestStore.test_migration_checksum_mismatch
+    PASS    tests.test_origin.TestOriginalInstruction.test_migration_backfills_old_database_honestly
+- original instruction and provenance kept on every goal, append-only
+    PASS    tests.test_origin.TestOriginalInstruction.test_interpreted_goal_keeps_original_and_provenance
+    PASS    tests.test_origin.TestOriginalInstruction.test_generated_text_and_original_disagree
+    PASS    tests.test_origin.TestOriginalInstruction.test_origin_is_append_only
+- security boundary: goals only through the user's command or a validated interpretation
+    PASS    tests.test_security_boundary.TestSecurityBoundary.test_only_two_call_sites_create_goals
+    PASS    tests.test_security_boundary.TestSecurityBoundary.test_add_goal_is_reached_only_with_validated_spec
+    PASS    tests.test_security_boundary.TestSecurityBoundary.test_dangerous_actions_never_validate_whatever_the_confidence
+- valid-but-unused model fields (time of day and others) are recorded and shown, never dropped silently
+    PASS    tests.test_discarded.TestDiscarded.test_time_hint_recorded_shown_and_reported
+    PASS    tests.test_discarded.TestDiscarded.test_every_nonnull_field_is_used_or_reported
+- tick: predict before act, measure, record
+    PASS    tests.test_pipeline.TestPipeline.test_prediction_precedes_action
+    PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
+
+## Implemented but incompletely verified (7)
+- hash-chained audit log with tamper detection
+    PASS    tests.test_store.TestStore.test_audit_tamper_detected
+    note: detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)
+- watch tool: Hacker News, Wikipedia page history, RSS/Atom feeds
+    PASS    tests.test_watch.TestWatch.test_hn
+    PASS    tests.test_watch.TestWatch.test_feed_rss
+    PASS    tests.test_watch.TestWatch.test_wikipedia
+    note: suite uses a fake fetcher; the live network path was checked by hand, not by a test, and a source format change makes a check fail
+- failed fetch recorded honestly, stored list unchanged
+    PASS    tests.test_pipeline.TestPipeline.test_failure_is_reported_and_state_unchanged
+    note: only one test covers it
+- interrupted action recovery (marked INTERRUPTED, never retried)
+    PASS    tests.test_pipeline.TestPipeline.test_interrupted_action_recovered
+    note: only one test covers it
+- report: Did / Found / Needs you
+    PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
+    note: only one test covers it
+- interpretation contract: agent validates every model output before any goal exists (tested with MOCK model outputs only)
+    PASS    tests.test_interpret.TestContract.test_valid_creates_correct_goal
+    PASS    tests.test_interpret.TestContract.test_confidence_cannot_authorize
+    PASS    tests.test_interpret.TestContract.test_hostile_outputs_do_not_touch_history
+    note: no real model has ever produced an output; time_hint is validated then ignored
+- corrupted goal state is blocked, never executed
+    PASS    tests.test_interpret.TestContract.test_corrupt_goal_row_is_blocked_not_run
+    note: covers invalid source, argument and interval only
+
+## Planned or unavailable (9)
+- time-of-day scheduling (refused: reported as not honoured)
+    note: planned, no code
+- browser demo (Pyodide, IndexedDB)
+    note: code exists but no unit test is named for it; checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI
+- real trained model connected to the agent
+    note: planned, no code
+- language-model planning or reasoning
+    note: planned, no code
+- natural-language goal parsing
+    note: planned, no code
+- approval queue for consequential actions
+    note: planned, no code
+- sandboxed shell tool
+    note: planned, no code
+- memory contradiction detection and versioning
+    note: planned, no code
+- self-improvement proposals
+    note: planned, no code
