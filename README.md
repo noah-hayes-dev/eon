@@ -4,7 +4,7 @@ EON keeps checking something for you across days and tells you what changed.
 
 You give it a goal and a public source. Each time it runs ("a tick") it looks at the source, remembers what it saw last time, and writes a short report: what it did, what it found, and what it needs from you. State is kept in a local SQLite file, so it picks up where it stopped after a restart.
 
-This is version 0.1.2. It is small. The list below is everything it does.
+This is version 0.1.3. It is small. The list below is everything it does.
 
 ## What it does today
 
@@ -19,7 +19,7 @@ This is version 0.1.2. It is small. The list below is everything it does.
 
 `eon capabilities` prints this list from the code, with the tests that back each item.
 
-- Validates a model's JSON output before any goal exists (`eon goal propose`, contract in `contract/eon.interpretation.1.json`). The tests for this use hand-written mock outputs. No trained model is connected.
+- Validates a model's JSON output before any goal exists (`eon goal propose`, contract in `contract/eon.interpretation.1.json`, path explained in `docs/MODEL_TO_AGENT.md`). The tests for this use hand-written mock outputs. No trained model is connected.
 - Blocks a stored goal whose source or interval is invalid instead of running it.
 
 ## What it does not do
