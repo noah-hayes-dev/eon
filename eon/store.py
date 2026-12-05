@@ -39,8 +39,12 @@ class Store:
         self.path = os.path.join(state_dir, "eon.db")
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self._migrate()
+        try:
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self._migrate()
+        except sqlite3.DatabaseError as e:
+            self.db.close()
+            raise core.EonError(f"state database is unreadable or corrupted ({e}); nothing was changed") from e
 
     def close(self):
         self.db.close()
