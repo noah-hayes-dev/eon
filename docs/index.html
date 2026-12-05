@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EON: a goal that survives closing the tab</title>
+<style>
+  :root { --ink:#16181d; --mute:#5b6270; --line:#d9dde4; --bg:#f6f7f9; --card:#fff; --accent:#1f5eff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: var(--mute); margin: 0 0 18px; }
+  .honest { background:#fff8e1; border:1px solid #f0dc9a; border-radius:8px; padding:10px 12px; font-size:14px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-weight:600; margin:0 0 6px; }
+  input[type=text], select { width:100%; padding:10px; font:inherit; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row > * { flex:1 1 160px; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .report { white-space:pre-wrap; font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; background:#fafbfc; border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:8px; }
+  .meta { color:var(--mute); font-size:13px; }
+  .goal { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
+  .goal:first-child { border-top:0; padding-top:0; margin-top:0; }
+  .pill { display:inline-block; font-size:12px; padding:1px 8px; border-radius:99px; background:#e8f0ff; color:#1740b5; }
+  .plan { color:#8a5a00; background:#fff3d6; }
+  ul { padding-left: 18px; margin: 6px 0 0; }
+  #status { color: var(--mute); font-size: 14px; margin-bottom: 14px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>EON</h1>
+  <p class="sub">Tell it what to keep an eye on. Close the tab. Come back. It remembers.</p>
+  <div class="honest" id="honest">Runs in your browser while this tab is open. State is stored on your device. v1 uses rules, not a language model.</div>
+  <div id="status">Loading Python in your browser (about 10 MB, first visit only)...</div>
+
+  <div class="card">
+    <label for="topic">What should EON keep an eye on?</label>
+    <input id="topic" type="text" value="ai agents" autocomplete="off">
+    <div class="row" style="margin-top:10px">
+      <div><label for="src">Where</label>
+        <select id="src"><option value="hn">Hacker News (stories)</option><option value="wikipedia">A Wikipedia page's edits</option></select></div>
+      <div><label for="every">Check</label>
+        <select id="every"><option value="hourly">every hour</option><option value="daily">every day</option><option value="weekly">every week</option></select></div>
+    </div>
+    <p style="margin:12px 0 0"><button id="start" disabled>Start</button></p>
+    <div id="firstReport"></div>
+  </div>
+
+  <div class="card"><b>Your goals</b> <span class="meta">(saved in this browser)</span>
+    <div id="goals" class="meta" style="margin-top:8px">None yet.</div>
+    <p style="margin:12px 0 0"><button class="ghost" id="reset" disabled>Delete all demo data</button></p>
+  </div>
+
+  <div class="card"><b>What EON can do today</b> <span class="meta">(read from the code, not written by hand)</span>
+    <div id="caps" style="margin-top:8px"></div>
+  </div>
+  <p class="meta">Source and tests: <a href="https://github.com/noah-hayes-dev/eon">github.com/noah-hayes-dev/eon</a>. This page runs the repo's own Python files.</p>
+</main>
+<script>
+const worker = new Worker("worker.js", { type: "module" });
+let nextId = 1; const pending = new Map();
+worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); e.data.ok ? p.res(e.data) : p.rej(new Error(e.data.error)); } };
+function call(msg) { const id = nextId++; return new Promise((res, rej) => { pending.set(id, { res, rej }); worker.postMessage({ id, ...msg }); }); }
+async function eon(...argv) { const r = (await call({ cmd: "run", argv })).res; return r; }
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function when(t) { return t ? new Date(t * 1000).toLocaleString() : "none"; }
+
+async function refresh() {
+  const g = JSON.parse((await eon("--json", "goal", "list")).out);
+  if (!g.length) { $("goals").textContent = "None yet."; return; }
+  let html = "";
+  for (const goal of g) {
+    const rep = JSON.parse((await eon("--json", "report", goal.id)).out);
+    const last = rep[rep.length - 1];
+    html += `<div class="goal"><div><b>${esc(goal.text)}</b> <span class="pill">${goal.state}</span></div>
+      <div class="meta">next check: ${when(goal.next_due_ts)} &middot; reports so far: ${rep.length}</div>
+      ${last ? `<div class="report">${esc("Did:       " + last.did + "\nFound:     " + last.found + "\nNeeds you: " + last.needs)}</div>` : ""}
+      <p style="margin:8px 0 0"><button class="ghost" data-goal="${goal.id}">Check again now</button></p></div>`;
+  }
+  $("goals").innerHTML = html;
+  document.querySelectorAll("button[data-goal]").forEach((b) => b.onclick = async () => {
+    b.disabled = true; b.textContent = "Checking...";
+    await eon("tick", "--goal", b.dataset.goal, "--force");
+    await refresh();
+  });
+}
+
+async function init() {
+  const info = (await call({ cmd: "init" })).info;
+  const st = JSON.parse((await eon("--json", "status")).out);
+  $("status").textContent = `Ready. EON ${st.version}, Python ${info.python}. ` + (info.restored ? "Restored your saved goals from this browser." : "No saved goals yet.");
+  const caps = JSON.parse((await eon("--json", "capabilities")).out);
+  $("caps").innerHTML = "<ul>" + caps.map((c) => `<li><span class="pill ${c.status === "PLANNED" ? "plan" : ""}">${c.status.toLowerCase()}</span> ${esc(c.name)}</li>`).join("") + "</ul>";
+  $("start").disabled = false; $("reset").disabled = false;
+  await refresh();
+}
+$("start").onclick = async () => {
+  const topic = $("topic").value.trim(); if (!topic) return;
+  const src = $("src").value, every = $("every").value;
+  $("start").disabled = true; $("start").textContent = "Working...";
+  const text = (src === "hn" ? "Watch Hacker News for: " : "Watch Wikipedia page: ") + topic;
+  const add = await eon("--json", "goal", "add", text, src === "hn" ? "--hn" : "--wikipedia", topic, "--every", every);
+  if (add.code !== 0) { $("firstReport").innerHTML = `<div class="report">${esc(add.err)}</div>`; }
+  else {
+    const id = JSON.parse(add.out).goal_id;
+    const t = JSON.parse((await eon("--json", "tick", "--goal", id)).out);
+    const r = t.reports[0];
+    $("firstReport").innerHTML = `<div class="report">${esc("Did:       " + r.did + "\nFound:     " + r.found + "\nNeeds you: " + r.needs)}</div>
+      <p class="meta">Now close this tab and open it again. The goal will still be below.</p>`;
+  }
+  $("start").disabled = false; $("start").textContent = "Start";
+  await refresh();
+};
+$("reset").onclick = async () => { if (confirm("Delete all EON demo data stored in this browser?")) { await call({ cmd: "reset" }); location.reload(); } };
+init().catch((e) => { $("status").textContent = "Could not start: " + e.message; });
+</script>
+</body>
+</html>
