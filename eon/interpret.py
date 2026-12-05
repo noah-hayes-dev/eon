@@ -138,11 +138,29 @@ def validate(obj: dict) -> dict:
                 "text": f"Watch {'Hacker News' if src == 'hackernews' else 'Wikipedia page'}: {query}"}
     out = _out(ACCEPTED, ["all fields validated by the agent"])
     out["spec"] = spec
+    out["discarded"] = _discarded(obj, src)
     return out
 
 
 def _out(status, reasons, clarification=None):
-    return {"status": status, "reasons": reasons, "clarification": clarification, "spec": None}
+    return {"status": status, "reasons": reasons, "clarification": clarification, "spec": None, "discarded": []}
+
+
+# Fields the agent accepts as valid input and then does not act on. Every one must be reported, never dropped silently.
+HINT_TEXT = {"morning": "in the morning", "noon": "around noon", "evening": "in the evening", "night": "at night"}
+
+
+def _discarded(obj, src):
+    """Non-null model fields that are valid but not used to build the goal. Returns [{field, value, reason}]."""
+    d = []
+    if obj["time_hint"] is not None:
+        d.append({"field": "time_hint", "value": obj["time_hint"],
+                  "reason": "time of day is not supported; EON checks at its interval, not at a set time of day"})
+    if src in SOURCE_MAP and obj["url"] not in (None, ""):
+        d.append({"field": "url", "value": obj["url"], "reason": f"a web address is not used for source '{src}'"})
+    if src == "url" and obj["query"] not in (None, ""):
+        d.append({"field": "query", "value": obj["query"], "reason": "a topic is not used when watching a web address"})
+    return d
 
 
 def _find_duplicate(store, spec):
@@ -183,6 +201,7 @@ def interpret(store, text: str, model, model_id: str = "unspecified", model_vers
             decision = _out(DUPLICATE, [f"an identical running goal already exists: {dup}"])
             goal_id = dup
         else:
+            prov["discarded"] = decision["discarded"]
             goal_id = goals.add_goal(store, decision["spec"]["text"], decision["spec"]["source_type"],
                                      decision["spec"]["source_arg"], decision["spec"]["every"],
                                      origin={"origin": "interpretation", "original_instruction": text,
@@ -190,7 +209,7 @@ def interpret(store, text: str, model, model_id: str = "unspecified", model_vers
     conf = confidence if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and 0 <= confidence <= 1 else None
     rec = {"contract": CONTRACT, "status": decision["status"], "validation_status": "PASSED" if decision["status"] in (ACCEPTED, DUPLICATE) else "NOT_PASSED",
            "reasons": decision["reasons"], "required_clarification": decision["clarification"], "goal_id": goal_id,
-           "confidence_advisory": conf, "provenance": prov}
+           "confidence_advisory": conf, "discarded": decision.get("discarded", []), "provenance": prov}
     store.event("interpret", "interpretation", rec, eid=eid)
     store.audit("interpret", "interpretation." + decision["status"].lower(), {"event": eid, "goal": goal_id, "input_sha256": prov["input_sha256"]})
     rec["event_id"] = eid

@@ -75,6 +75,10 @@ def write_report(store, goal, items, new, error, first_run):
     if error is None:
         did = f"Checked {src}: read {len(items)} items."
         if first_run:
+            o = goals.get_origin(store, goal["id"])
+            for d in (json.loads(o["provenance_json"]).get("discarded") or []) if o else []:
+                did += f" Not honoured: {d['field']} '{d['value']}' ({d['reason']})."
+        if first_run:
             found = f"First look. {len(items)} items recorded as the starting point. Latest: " + "; ".join(i["title"] for i in items[:3])
         elif new:
             found = f"{len(new)} new since last check: " + "; ".join(f"{i['title']} ({i['link']})" for i in new[:10])

@@ -28,6 +28,11 @@ def render_report(r):
     return f"Did:       {r['did']}\nFound:     {r['found']}\nNeeds you: {r['needs']}"
 
 
+def _not_honoured(o):
+    disc = json.loads(o["provenance_json"]).get("discarded") or []
+    return "".join(f"\nnot honoured: {d['field']}={d['value']!r} ({d['reason']})" for d in disc)
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="eon", description="EON: a long-horizon agent core (rules-based, no language model).")
     p.add_argument("--state", help="state directory (default: $EON_HOME or ~/.local/share/eon)")
@@ -97,7 +102,7 @@ def _run(args, store, fetcher):
             g = goals.get_goal(store, args.id)
             reps = store.db.execute("SELECT * FROM reports WHERE goal_id=? ORDER BY ts", (args.id,)).fetchall()
             o = goals.get_origin(store, args.id)
-            text = f"{g['id']}  {g['state']}\nyour instruction: {o['original_instruction']}\ndescription (generated): {g['text']}\norigin: {o['origin']}\nsource: {g['source_type']} {g['source_arg']}\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}"
+            text = f"{g['id']}  {g['state']}\nyour instruction: {o['original_instruction']}\ndescription (generated): {g['text']}\norigin: {o['origin']}{_not_honoured(o)}\nsource: {g['source_type']} {g['source_arg']}\nnext check: {_ts(g['next_due_ts'])}\nreports: {len(reps)}"
             _print(args, {"goal": dict(g), "origin": dict(o), "reports": [dict(x) for x in reps]}, text)
         elif args.sub == "cancel":
             goals.cancel_goal(store, args.id)
