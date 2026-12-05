@@ -5,6 +5,9 @@ CAPABILITIES = [
     ("goal ledger (add, list, show, cancel)", "IMPLEMENTED", ["tests.test_goals.TestGoals.test_add_and_list", "tests.test_goals.TestGoals.test_cancel"]),
     ("persistent state across restarts (SQLite)", "IMPLEMENTED", ["tests.test_store.TestStore.test_restart_persistence", "tests.test_interpret.TestContract.test_goal_and_decision_survive_restart"]),
     ("checksummed migrations, with an honest backfill of old databases", "IMPLEMENTED", ["tests.test_store.TestStore.test_migration_checksum_mismatch", "tests.test_origin.TestOriginalInstruction.test_migration_backfills_old_database_honestly"]),
+    ("external audit anchor (eon anchor, audit-verify --anchors): detects truncation, rebuild and replacement up to the last anchor", "IMPLEMENTED",
+     ["tests.test_anchor.TestAnchor.test_truncation_caught", "tests.test_anchor.TestAnchor.test_edit_with_recompute_is_caught_by_the_anchor",
+      "tests.test_anchor.TestAnchor.test_rebuild_with_id_counter_reset_caught", "tests.test_anchor.TestAnchor.test_replacement_by_a_different_database_caught"]),
     ("original instruction and provenance kept on every goal, append-only", "IMPLEMENTED", ["tests.test_origin.TestOriginalInstruction.test_interpreted_goal_keeps_original_and_provenance", "tests.test_origin.TestOriginalInstruction.test_generated_text_and_original_disagree", "tests.test_origin.TestOriginalInstruction.test_origin_is_append_only"]),
     ("security boundary: goals only through the user's command or a validated interpretation", "IMPLEMENTED", ["tests.test_security_boundary.TestSecurityBoundary.test_only_two_call_sites_create_goals", "tests.test_security_boundary.TestSecurityBoundary.test_add_goal_is_reached_only_with_validated_spec", "tests.test_security_boundary.TestSecurityBoundary.test_dangerous_actions_never_validate_whatever_the_confidence"]),
     ("an instruction part EON cannot honour is never silently dropped: time of day is refused with a question, stray fields are reported", "IMPLEMENTED",
@@ -38,5 +41,6 @@ CAVEATS = {
     "watch tool: Hacker News, Wikipedia page history, RSS/Atom feeds": "suite uses a fake fetcher; the live network path was checked by hand, not by a test, and a source format change makes a check fail",
     "interpretation contract: agent validates every model output before any goal exists (tested with MOCK model outputs only)": "no real model has ever produced an output; the validator refuses a time of day with a question",
     "browser demo (Pyodide, IndexedDB)": "checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI",
+    "external audit anchor (eon anchor, audit-verify --anchors): detects truncation, rebuild and replacement up to the last anchor": "protects nothing written after the newest anchor, nothing if the attacker controls the anchor store, and no automatic anchoring runs (design/AUDIT_ANCHOR_DESIGN.md)",
     "corrupted goal state is blocked, never executed": "covers invalid source, argument and interval only",
 }
