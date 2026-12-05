@@ -1,0 +1,44 @@
+# A real v0.1.1 browser database upgrading to the current demo.
+# Run: cp tools/demo_upgrade_test.mjs /tmp/pup/ && cd /tmp/pup && node demo_upgrade_test.mjs
+# (puppeteer-core + headless Chrome; the page keeps its SQLite file in IndexedDB, so phase 1 is
+#  the real published demo at 681e568 writing a real database, not a hand-built one.)
+
+# served 681e568:docs/{index.html,worker.js,eon_bundle.json} in /tmp/eon-upgrade-docs
+
+# PHASE 1 (v0.1.1 page)
+status line: Ready. EON 0.1.0, Python 3.14.2. No saved goals yet.
+v0.1.1 status: version 0.1.0, schema_version 1
+PASS  the page is the demo as published at 681e568  -> its bundle self-reports 0.1.0
+PASS  its database is schema version 1  -> 1
+v0.1.1 first report:
+Did:       Checked hn 'ai agents': read 20 items.
+Found:     First look. 20 items recorded as the starting point. Latest: Show HN: Status Pane – steer your AI agent's plan in real-time via terminal pane; Show HN: Meetwing – meetups your AI agent arranges for you; Show HN: Fewer AI tokens. Better context. No silent information loss
+Needs you: Nothing.
+
+Now close this tab and open it again. The goal will still be below.
+stored database from v0.1.1: 86016 bytes, sha256 f1825ec62e6916812632804c3156ae7147f2d406df23846ae438ad1be3329f8d
+PASS  v0.1.1 errors  -> []
+# served the current docs/{index.html,worker.js,eon_bundle.json} on the same origin
+
+# PHASE 2 (current page, same profile)
+status line: Ready. EON 0.1.4, Python 3.14.2. Restored your saved goals from this browser.
+status: {"audit_chain_ok":true,"goals":{"ABANDONED":0,"RUNNING":1},"last_test_run":"UNKNOWN (EON does not run its own tests)","schema_version":5,"state_dir":"/state","state_reasons":{},"version":"0.1.4"}
+PASS  the page is the current version  -> 0.1.4
+PASS  the database migrated to schema version 5  -> 5
+PASS  the chain still verifies after the upgrade  -> true
+PASS  the page says it restored the saved goals
+goals after upgrade: [{"id":"goal_ac3073929c98","state":"RUNNING","text":"Watch Hacker News for: ai agents"}]
+PASS  the v0.1.1 goal survived the upgrade
+reports after upgrade: 1
+PASS  its v0.1.1 report survived
+a forced tick on the upgraded database:
+Checked hn 'ai agents': read 20 items.
+Nothing new since the last check.
+PASS  a tick runs on the upgraded database
+resume on the upgraded database: {"ok":true,"finding":null,"folder":"/state/goals/0001-watch-hacker-news-for-ai-agents"}
+PASS  the goal folder agrees with the ledger after the upgrade  -> null
+evidence in the browser: {"count":1,"first_ts":1796502532.085,"last_ts":1796502532.085,"raw_bytes":25543,"stored_bytes":5671}
+PASS  the post-upgrade tick keeps its own evidence  -> 1
+PASS  current-page errors  -> []
+
+ALL CHECKS PASSED
