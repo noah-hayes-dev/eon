@@ -16,9 +16,10 @@
     PASS    tests.test_security_boundary.TestSecurityBoundary.test_only_two_call_sites_create_goals
     PASS    tests.test_security_boundary.TestSecurityBoundary.test_add_goal_is_reached_only_with_validated_spec
     PASS    tests.test_security_boundary.TestSecurityBoundary.test_dangerous_actions_never_validate_whatever_the_confidence
-- valid-but-unused model fields (time of day and others) are recorded and shown, never dropped silently
-    PASS    tests.test_discarded.TestDiscarded.test_time_hint_recorded_shown_and_reported
+- an instruction part EON cannot honour is never silently dropped: time of day is refused with a question, stray fields are reported
+    PASS    tests.test_discarded.TestDiscarded.test_time_hint_is_never_accepted_and_dropped
     PASS    tests.test_discarded.TestDiscarded.test_every_nonnull_field_is_used_or_reported
+    PASS    tests.test_discarded.TestDiscarded.test_discard_notice_still_shown_for_stray_fields
 - tick: predict before act, measure, record
     PASS    tests.test_pipeline.TestPipeline.test_prediction_precedes_action
     PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
@@ -45,13 +46,13 @@
     PASS    tests.test_interpret.TestContract.test_valid_creates_correct_goal
     PASS    tests.test_interpret.TestContract.test_confidence_cannot_authorize
     PASS    tests.test_interpret.TestContract.test_hostile_outputs_do_not_touch_history
-    note: no real model has ever produced an output; time_hint is validated then ignored
+    note: no real model has ever produced an output; the validator refuses a time of day with a question
 - corrupted goal state is blocked, never executed
     PASS    tests.test_interpret.TestContract.test_corrupt_goal_row_is_blocked_not_run
     note: covers invalid source, argument and interval only
 
 ## Planned or unavailable (9)
-- time-of-day scheduling (refused: reported as not honoured)
+- time-of-day scheduling
     note: planned, no code
 - browser demo (Pyodide, IndexedDB)
     note: code exists but no unit test is named for it; checked by tools/demo_browser_test.mjs (headless Chrome), a script that is not part of the unit suite or CI
