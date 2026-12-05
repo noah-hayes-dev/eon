@@ -24,7 +24,7 @@
     PASS    tests.test_pipeline.TestPipeline.test_prediction_precedes_action
     PASS    tests.test_pipeline.TestPipeline.test_second_tick_reports_only_new
 
-## Implemented but incompletely verified (9)
+## Implemented but incompletely verified (11)
 - external audit anchor (eon anchor, audit-verify --anchors): detects truncation, rebuild and replacement up to the last anchor
     PASS    tests.test_anchor.TestAnchor.test_truncation_caught
     PASS    tests.test_anchor.TestAnchor.test_edit_with_recompute_is_caught_by_the_anchor
@@ -41,6 +41,22 @@
     PASS    tests.test_evidence.TestEvidence.test_export_gives_bytes_anyone_can_hash
     PASS    tests.test_evidence.TestEvidence.test_nothing_is_deleted
     note: proves the stored copy is unchanged since the fetch, not that the source was truthful or that the report text followed from it; an attacker who rewrites the evidence row and the audit chain is only caught by an anchor taken before the edit; HTTP status and headers are not kept; nothing is ever deleted, so the state directory grows about 3 MB per goal per month at hourly checks (design/EVIDENCE_RETENTION.md)
+- folder per goal (STATE.json resume point, GOAL.md and LOG.md mirrors, ticks with prediction, observation and evidence, quarantine, eon resume and --recover)
+    PASS    tests.test_folders.TestFolderLayout.test_folder_holds_everything_the_goal_needs
+    PASS    tests.test_folders.TestFolderLayout.test_second_tick_appends_and_keeps_the_first
+    PASS    tests.test_folders.TestFolderLayout.test_two_goals_share_no_files
+    PASS    tests.test_folders.TestFolderLayout.test_hand_edited_state_is_refused
+    PASS    tests.test_folders.TestFolderLayout.test_hand_edited_seen_set_is_refused
+    PASS    tests.test_folders.TestFolderLayout.test_folder_deleted_is_reported_and_rebuildable
+    PASS    tests.test_folders.TestCrashBoundaries.test_a_real_kill_at_each_write_boundary
+    PASS    tests.test_folders.TestCrashBoundaries.test_recovery_quarantines_instead_of_deleting
+    PASS    tests.test_folders.TestCrashBoundaries.test_restarted_process_shows_the_same_state
+    note: STATE.json is rebuilt from the ledger on recovery, so an uncommitted tick's files are quarantined rather than restored; a mismatch is only noticed when eon resume or a report is asked for, nothing checks on every tick; the browser demo has no folder tree (IndexedDB only) (design/GOAL_FOLDER_ARCHITECTURE.md)
+- stopping reasons recorded and shown (USER_CANCELLED, BLOCKED_INVALID_STATE, FOLDER_LEDGER_MISMATCH, SOURCE_FAILING)
+    PASS    tests.test_folders.TestStoppingReasons.test_cancel_records_a_reason
+    PASS    tests.test_folders.TestStoppingReasons.test_blocked_goal_records_the_validation_failure
+    PASS    tests.test_folders.TestStoppingReasons.test_repeated_source_failure_is_shown_and_then_cleared
+    note: SOURCE_FAILING is a reason on a goal that keeps retrying, not a stop; NEEDS_USER has no producer yet
 - hash-chained audit log with tamper detection
     PASS    tests.test_store.TestStore.test_audit_tamper_detected
     note: detects edits to a past row only; deleting the last rows or rebuilding the chain is not detected (design/AUDIT_ANCHOR_DESIGN.md)
